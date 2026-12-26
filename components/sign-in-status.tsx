@@ -1,10 +1,12 @@
 "use client";
 
-import { SignInButton, UserButton } from "@clerk/nextjs";
+import { useEffect, useState } from "react";
+import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
 import {
   Authenticated,
   AuthLoading,
   Unauthenticated,
+  useMutation,
   useQuery,
 } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -23,20 +25,40 @@ export function SignInStatus() {
         </SignInButton>
       </Unauthenticated>
       <Authenticated>
-        <Recognized />
+        <Account />
       </Authenticated>
     </>
   );
 }
 
-function Recognized() {
-  const me = useQuery(api.users.whoami);
-  if (me === undefined) return <p>Loading your account…</p>;
-  if (me === null) return <p role="alert">Convex did not recognize you.</p>;
+function Account() {
+  const { user } = useUser();
+  const store = useMutation(api.users.store);
+  const me = useQuery(api.users.me);
+  const [failed, setFailed] = useState(false);
+
+  // Save the account on sign-in, and again if a different person signs in.
+  const clerkId = user?.id;
+  useEffect(() => {
+    if (!clerkId) return;
+    store().then(
+      () => setFailed(false),
+      () => setFailed(true),
+    );
+  }, [clerkId, store]);
+
   return (
     <div className="flex items-center gap-3">
       <UserButton />
-      <p>Convex recognizes you as {me.email ?? me.name ?? "a user with no email"}.</p>
+      {failed ? (
+        <p role="alert">We could not set up your account. Please reload the page.</p>
+      ) : me ? (
+        <p>
+          Signed in as {me.name} ({me.email}){me.role === "admin" && ", admin"}
+        </p>
+      ) : (
+        <p>Setting up your account…</p>
+      )}
     </div>
   );
 }
