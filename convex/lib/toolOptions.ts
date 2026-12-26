@@ -4,6 +4,8 @@ export const TOOL_CATEGORIES = [
   "hand_tools",
   "power_tools",
   "garden",
+  "kitchen",
+  "camping",
   "ladders",
   "cleaning",
   "automotive",

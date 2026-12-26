@@ -7,6 +7,8 @@ export const CATEGORY_LABELS: Record<(typeof TOOL_CATEGORIES)[number], string> =
   hand_tools: "Hand tools",
   power_tools: "Power tools",
   garden: "Garden",
+  kitchen: "Kitchen",
+  camping: "Camping",
   ladders: "Ladders",
   cleaning: "Cleaning",
   automotive: "Automotive",

@@ -81,3 +81,17 @@ test("signed-in pages fit a phone, and the borrower cannot open admin", async ({
   await page.goto("/admin");
   await expect(page.getByText("This page is for admins.")).toBeVisible();
 });
+
+test("home page tools ask a visitor to sign in, and open for a neighbor", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/");
+  const firstTool = page.getByRole("main").getByRole("listitem").first();
+  await firstTool.getByRole("button", { name: "sign in to see it" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  await signIn(page, BORROWER);
+  const link = firstTool.getByRole("link");
+  await link.click();
+  await expect(page).toHaveURL(/\/tools\/[a-z0-9]+$/);
+  await expect(page.getByRole("button", { name: "Ask to borrow" })).toBeVisible();
+});
