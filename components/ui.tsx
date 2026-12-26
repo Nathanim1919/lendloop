@@ -7,7 +7,10 @@ const BUTTON =
   "inline-flex min-h-11 items-center justify-center rounded-md px-4 font-medium disabled:opacity-60";
 export const primaryButton = `${BUTTON} bg-accent text-on-accent hover:opacity-90`;
 export const secondaryButton = `${BUTTON} border border-line bg-surface hover:border-muted`;
-export const field = "mt-1 w-full rounded-md border border-line bg-surface px-3 py-2.5";
+export const field = "mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2.5";
+
+/** The bordered list used for loans, listings and people. */
+export const rowBox = "divide-y divide-line rounded-lg border border-line bg-surface";
 
 const TONES: Record<Tone, string> = {
   good: "bg-accent-soft text-accent",
@@ -28,14 +31,6 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
     <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-      {children}
-    </p>
-  );
-}
-
-export function Loading({ children = "Loading…" }: { children?: ReactNode }) {
-  return (
-    <p role="status" className="py-8 text-muted">
       {children}
     </p>
   );

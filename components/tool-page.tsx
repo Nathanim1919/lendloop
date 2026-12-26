@@ -8,9 +8,10 @@ import { availability } from "@/lib/format";
 import { useTask, useToday } from "@/lib/hooks";
 import { DayStrip } from "./day-strip";
 import { RequestForm } from "./request-form";
+import { ToolFormSkeleton, ToolPageSkeleton } from "./skeletons";
 import { OwnerName, ToolFacts, type Listing } from "./tool-details";
 import { ToolForm } from "./tool-form";
-import { ConfirmButton, Empty, ErrorNote, Loading, secondaryButton, Status } from "./ui";
+import { ConfirmButton, Empty, ErrorNote, secondaryButton, Status } from "./ui";
 
 function useTool() {
   const { id } = useParams<{ id: string }>();
@@ -30,11 +31,11 @@ function NotListed() {
 export function ToolPage() {
   const tool = useTool();
   const today = useToday();
-  if (tool === undefined || !today) return <Loading />;
+  if (tool === undefined || !today) return <ToolPageSkeleton />;
   if (tool === null) return <NotListed />;
 
   return (
-    <div className="grid gap-10 md:grid-cols-[1fr_auto]">
+    <div className="grid gap-10 md:grid-cols-[1fr_280px]">
       <div className="space-y-5">
         <div className="space-y-2">
           <h1 className="text-3xl font-semibold break-words">{tool.name}</h1>
@@ -86,7 +87,7 @@ export function EditToolPage() {
   const router = useRouter();
   const tool = useTool();
   const update = useMutation(api.tools.update);
-  if (tool === undefined) return <Loading />;
+  if (tool === undefined) return <ToolFormSkeleton title="Edit your tool" />;
   if (tool === null) return <NotListed />;
   if (!tool.isMine) return <Empty title="Only the owner can edit this tool." />;
   return (

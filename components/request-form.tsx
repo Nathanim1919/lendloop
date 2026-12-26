@@ -85,10 +85,10 @@ export function RequestForm({ tool, today }: { tool: Listing; today: Day }) {
           })),
         ]}
       />
-      <p aria-live="polite" className="text-muted">
+      <p aria-live="polite" className="min-h-12 max-w-[280px] text-muted">
         {dates
           ? `${formatRange(dates, today)}, ${length} ${length === 1 ? "day" : "days"}`
-          : "Choose the first and last day. Crossed-out days are not available."}
+          : "Choose the first and last day. Crossed-out days are taken or past."}
       </p>
       <ErrorNote>{error}</ErrorNote>
       <button

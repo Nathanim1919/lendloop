@@ -8,20 +8,24 @@ import type { LoanStatus } from "@/convex/lib/loans";
 import { formatRange, loanStatusText } from "@/lib/format";
 import { useTask, useToday } from "@/lib/hooks";
 import { useAccount } from "./account";
+import {
+  AdminListingsSkeleton,
+  AdminLoansSkeleton,
+  AdminPeopleSkeleton,
+} from "./skeletons";
 import type { Listing } from "./tool-details";
 import {
   ConfirmButton,
   Empty,
   ErrorNote,
   field,
-  Loading,
   LoadMore,
+  rowBox,
   secondaryButton,
   Status,
 } from "./ui";
 
 const PAGE = { initialNumItems: 20 };
-const rows = "divide-y divide-line rounded-lg border border-line bg-surface";
 const row = "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4";
 
 const STATUS_LABELS: Record<LoanStatus, string> = {
@@ -81,11 +85,11 @@ function Loans() {
         </select>
       </label>
       {status === "LoadingFirstPage" || !today ? (
-        <Loading />
+        <AdminLoansSkeleton />
       ) : results.length === 0 ? (
         <Empty title="No loans with this status." />
       ) : (
-        <ul className={rows}>
+        <ul className={rowBox}>
           {results.map((loan) => (
             <li key={loan._id} className={row}>
               <div className="min-w-0">
@@ -109,11 +113,11 @@ function Listings() {
   return (
     <Section title="Listings">
       {status === "LoadingFirstPage" ? (
-        <Loading />
+        <AdminListingsSkeleton />
       ) : results.length === 0 ? (
         <Empty title="No tools are listed." />
       ) : (
-        <ul className={rows}>
+        <ul className={rowBox}>
           {results.map((tool) => (
             <ListingRow key={tool._id} tool={tool} />
           ))}
@@ -150,9 +154,9 @@ function People() {
   return (
     <Section title="People">
       {status === "LoadingFirstPage" ? (
-        <Loading />
+        <AdminPeopleSkeleton />
       ) : (
-        <ul className={rows}>
+        <ul className={rowBox}>
           {results.map((person) => (
             <PersonRow key={person._id} person={person} />
           ))}

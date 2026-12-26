@@ -5,6 +5,7 @@ import { SignInButton, UserButton } from "@clerk/nextjs";
 import { usePaginatedQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useAccount } from "./account";
+import { AvatarSkeleton } from "./skeletons";
 
 const link = "inline-flex min-h-11 items-center rounded px-1 hover:underline underline-offset-4";
 
@@ -39,7 +40,10 @@ export function SiteHeader() {
             </button>
           </SignInButton>
         )}
-        {account.status !== "signed-out" && account.status !== "loading" && <UserButton />}
+        {account.status === "loading" && <AvatarSkeleton />}
+        {account.status !== "signed-out" && account.status !== "loading" && (
+          <UserButton fallback={<AvatarSkeleton />} />
+        )}
       </div>
     </header>
   );

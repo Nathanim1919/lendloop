@@ -5,7 +5,7 @@ import { SignInButton, useUser } from "@clerk/nextjs";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
-import { ErrorNote, Loading, primaryButton } from "./ui";
+import { ErrorNote, primaryButton } from "./ui";
 
 type Me = NonNullable<FunctionReturnType<typeof api.users.me>>;
 type Account =
@@ -46,13 +46,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
  * Shows its content only to people with an account. This is a convenience for
  * visitors, not security: Convex refuses the data on its own.
  */
-export function SignedIn({ children }: { children: ReactNode }) {
+export function SignedIn({
+  loading,
+  children,
+}: {
+  /** The skeleton of this page. */
+  loading: ReactNode;
+  children: ReactNode;
+}) {
   const account = useAccount();
   switch (account.status) {
     case "loading":
-      return <Loading />;
     case "setting-up":
-      return <Loading>Setting up your account…</Loading>;
+      return loading;
     case "failed":
       return <ErrorNote>We could not set up your account. Please reload the page.</ErrorNote>;
     case "signed-out":

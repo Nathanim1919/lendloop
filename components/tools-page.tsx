@@ -8,8 +8,9 @@ import { TOOL_CATEGORIES } from "@/convex/lib/toolOptions";
 import { availability, CATEGORY_LABELS } from "@/lib/format";
 import { useToday } from "@/lib/hooks";
 import { DayStrip } from "./day-strip";
+import { ToolCardSkeleton, ToolGridSkeleton } from "./skeletons";
 import { OwnerName, ToolFacts } from "./tool-details";
-import { Empty, field, Loading, LoadMore, primaryButton, Status } from "./ui";
+import { Empty, field, LoadMore, primaryButton, Status } from "./ui";
 
 type Category = (typeof TOOL_CATEGORIES)[number];
 
@@ -38,7 +39,7 @@ export function ToolsPage() {
       </div>
 
       <div className="my-6 flex flex-wrap items-end gap-x-6 gap-y-3">
-        <label className="font-medium">
+        <label className="w-56 font-medium">
           Category
           <select
             value={category}
@@ -65,7 +66,7 @@ export function ToolsPage() {
       </div>
 
       {status === "LoadingFirstPage" || !today ? (
-        <Loading>Loading tools…</Loading>
+        <ToolGridSkeleton />
       ) : shown.length === 0 ? (
         <Empty title={results.length === 0 ? "No neighbors have listed tools here yet." : "Nothing is available today."}>
           {results.length === 0
@@ -94,6 +95,8 @@ export function ToolsPage() {
               </div>
             </li>
           ))}
+          {status === "LoadingMore" &&
+            [0, 1, 2].map((index) => <ToolCardSkeleton key={index} index={index} />)}
         </ul>
       )}
       <LoadMore status={status} onClick={() => loadMore(24)} />

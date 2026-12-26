@@ -9,12 +9,18 @@ import type { Day } from "@/convex/lib/dates";
 import { availability, formatRange, loanStatusText } from "@/lib/format";
 import { useTask, useToday } from "@/lib/hooks";
 import {
+  DashboardSectionsSkeleton,
+  IncomingSkeleton,
+  MyListingsSkeleton,
+  MyRequestsSkeleton,
+} from "./skeletons";
+import {
   ConfirmButton,
   Empty,
   ErrorNote,
-  Loading,
   LoadMore,
   primaryButton,
+  rowBox,
   secondaryButton,
   Status,
 } from "./ui";
@@ -40,7 +46,7 @@ export function DashboardPage() {
           <MyListings today={today} />
         </div>
       ) : (
-        <Loading />
+        <DashboardSectionsSkeleton />
       )}
     </>
   );
@@ -54,8 +60,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
-
-const rows = "divide-y divide-line rounded-lg border border-line bg-surface";
 
 function LoanRow({
   loan,
@@ -98,11 +102,11 @@ function Incoming({ today }: { today: Day }) {
   return (
     <Section title="Incoming requests">
       {status === "LoadingFirstPage" ? (
-        <Loading />
+        <IncomingSkeleton />
       ) : results.length === 0 ? (
         <Empty title="No one is waiting for your answer." />
       ) : (
-        <ul className={rows}>
+        <ul className={rowBox}>
           {results.map((loan) => (
             <IncomingRow key={loan._id} loan={loan} today={today} />
           ))}
@@ -148,7 +152,7 @@ function LentOut({ today }: { today: Day }) {
   if (results.length === 0) return null;
   return (
     <Section title="Tools you are lending">
-      <ul className={rows}>
+      <ul className={rowBox}>
         {results.map((loan) => (
           <LentRow key={loan._id} loan={loan} today={today} />
         ))}
@@ -180,7 +184,7 @@ function MyRequests({ today }: { today: Day }) {
   return (
     <Section title="My requests">
       {status === "LoadingFirstPage" ? (
-        <Loading />
+        <MyRequestsSkeleton />
       ) : results.length === 0 ? (
         <Empty title="You have not asked to borrow anything yet.">
           <Link href="/tools" className="underline underline-offset-4">
@@ -188,7 +192,7 @@ function MyRequests({ today }: { today: Day }) {
           </Link>
         </Empty>
       ) : (
-        <ul className={rows}>
+        <ul className={rowBox}>
           {results.map((loan) => (
             <RequestRow key={loan._id} loan={loan} today={today} />
           ))}
@@ -221,7 +225,7 @@ function MyListings({ today }: { today: Day }) {
   return (
     <Section title="My listings">
       {tools === undefined ? (
-        <Loading />
+        <MyListingsSkeleton />
       ) : tools.length === 0 ? (
         <Empty title="You have not listed any tools.">
           <Link href="/tools/new" className="underline underline-offset-4">
@@ -229,7 +233,7 @@ function MyListings({ today }: { today: Day }) {
           </Link>
         </Empty>
       ) : (
-        <ul className={rows}>
+        <ul className={rowBox}>
           {tools.map((tool) => (
             <li
               key={tool._id}
