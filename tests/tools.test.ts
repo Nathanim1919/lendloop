@@ -121,6 +121,17 @@ describe("what people see", () => {
     expect(page.map((tool) => tool.name)).toEqual(["Rake"]);
   });
 
+  it("leaves out the caller's own tools when they look for one to borrow", async () => {
+    await as.sara.mutation(api.tools.create, { ...DRILL, name: "Rake", category: "garden" });
+    const names = async (who: "tom" | "sara", args = {}) =>
+      (await as[who].query(api.tools.list, { ...FIRST_PAGE, toBorrow: true, ...args })).page.map(
+        (tool) => tool.name,
+      );
+    expect(await names("tom")).toEqual(["Rake"]);
+    expect(await names("sara")).toEqual(["Cordless drill"]);
+    expect(await names("sara", { category: "garden" })).toEqual([]);
+  });
+
   it("lists only the caller's own tools in listMine", async () => {
     await as.sara.mutation(api.tools.create, { ...DRILL, name: "Rake" });
     const mine = await as.sara.query(api.tools.listMine);

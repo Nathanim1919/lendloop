@@ -19,7 +19,7 @@ export function ToolsPage() {
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const { results, status, loadMore } = usePaginatedQuery(
     api.tools.list,
-    category ? { category } : {},
+    { toBorrow: true, ...(category && { category }) },
     { initialNumItems: 24 },
   );
 
@@ -31,7 +31,7 @@ export function ToolsPage() {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-3xl font-semibold">Tools near you</h1>
+        <h1 className="text-3xl font-semibold">Tools to borrow</h1>
         <Link href="/tools/new" className={primaryButton}>
           Lend a tool
         </Link>
@@ -67,9 +67,9 @@ export function ToolsPage() {
       {status === "LoadingFirstPage" || !today ? (
         <Loading>Loading tools…</Loading>
       ) : shown.length === 0 ? (
-        <Empty title={results.length === 0 ? "No tools here yet." : "Nothing is available today."}>
+        <Empty title={results.length === 0 ? "No neighbors have listed tools here yet." : "Nothing is available today."}>
           {results.length === 0
-            ? "Be the first to list one your neighbors could use."
+            ? "Your own tools are on your dashboard, under My listings."
             : "Untick the filter to see tools you can book for later."}
         </Empty>
       ) : (

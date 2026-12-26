@@ -82,21 +82,29 @@ export const listPublic = publicQuery({
   },
 });
 
-/** All active listings, newest first, optionally in one category. */
+/**
+ * Active listings, newest first, optionally in one category. `toBorrow` leaves
+ * out the caller's own tools, which they cannot borrow.
+ */
 export const list = userQuery({
   args: {
     paginationOpts: paginationOptsValidator,
     category: v.optional(categoryValidator),
+    toBorrow: v.optional(v.boolean()),
   },
   returns: paginationResultValidator(listing),
-  handler: async (ctx, { paginationOpts, category }) => {
+  handler: async (ctx, { paginationOpts, category, toBorrow }) => {
     const tools = ctx.db.query("tools");
     const active = category
       ? tools.withIndex("by_removedAt_and_category", (q) =>
           q.eq("removedAt", undefined).eq("category", category),
         )
       : tools.withIndex("by_removedAt", (q) => q.eq("removedAt", undefined));
-    const result = await active.order("desc").paginate(paginationOpts);
+    // Filtering here, not after paginating, keeps every page full.
+    const wanted = toBorrow
+      ? active.filter((q) => q.neq(q.field("ownerId"), ctx.user._id))
+      : active;
+    const result = await wanted.order("desc").paginate(paginationOpts);
     return {
       ...result,
       page: await Promise.all(result.page.map((tool) => toListing(ctx, ctx.user, tool))),
