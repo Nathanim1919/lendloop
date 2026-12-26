@@ -12,7 +12,14 @@ import {
 import type { Doc } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
 
-export type ErrorCode = "UNAUTHENTICATED" | "NO_ACCOUNT" | "NO_EMAIL" | "FORBIDDEN" | "NOT_FOUND";
+export type ErrorCode =
+  | "UNAUTHENTICATED"
+  | "NO_ACCOUNT"
+  | "NO_EMAIL"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "INVALID"
+  | "LIMIT";
 
 /** An error whose code is safe to show to the caller. */
 export function appError(code: ErrorCode, message: string) {
