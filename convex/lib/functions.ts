@@ -19,7 +19,9 @@ export type ErrorCode =
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "INVALID"
-  | "LIMIT";
+  | "LIMIT"
+  | "CONFLICT"
+  | "INVALID_STATE";
 
 /** An error whose code is safe to show to the caller. */
 export function appError(code: ErrorCode, message: string) {

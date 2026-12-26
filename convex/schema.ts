@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { autoClosedReason, loanStatus } from "./lib/loans";
 import { toolInput } from "./lib/tools";
 
 export default defineSchema({
@@ -24,4 +25,22 @@ export default defineSchema({
     .index("by_removedAt", ["removedAt"])
     .index("by_removedAt_and_category", ["removedAt", "category"])
     .index("by_ownerId_and_removedAt", ["ownerId", "removedAt"]),
+
+  /** A request and a loan are the same record at different stages. */
+  loans: defineTable({
+    toolId: v.id("tools"),
+    lenderId: v.id("users"),
+    borrowerId: v.id("users"),
+    /** Days in the neighborhood's timezone, as "YYYY-MM-DD". Both count. */
+    startDate: v.string(),
+    endDate: v.string(),
+    status: loanStatus,
+    decidedAt: v.optional(v.number()),
+    returnedAt: v.optional(v.number()),
+    autoClosed: v.optional(autoClosedReason),
+  })
+    .index("by_toolId_and_status", ["toolId", "status"])
+    .index("by_borrowerId", ["borrowerId"])
+    .index("by_lenderId_and_status", ["lenderId", "status"])
+    .index("by_status_and_endDate", ["status", "endDate"]),
 });

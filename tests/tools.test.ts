@@ -102,7 +102,7 @@ describe("who can do what", () => {
 
 describe("what people see", () => {
   it("gives visitors the name and category, and nothing else", async () => {
-    expect(await as.visitor.query(api.tools.listPublic)).toEqual([
+    expect(await as.visitor.query(api.tools.listPublic, { today: "2027-01-10" })).toEqual([
       { name: "Cordless drill", category: "power_tools" },
     ]);
   });
@@ -110,7 +110,7 @@ describe("what people see", () => {
   it("gives neighbors the listing and owner's name, but not the email", async () => {
     const { page } = await as.sara.query(api.tools.list, FIRST_PAGE);
     expect(page).toEqual([
-      { _id: drill, ...DRILL, isMine: false, owner: { name: "Tom", isTrustedLender: false } },
+      { _id: drill, ...DRILL, isMine: false, owner: { name: "Tom", isTrustedLender: false }, booked: [] },
     ]);
     expect(await as.tom.query(api.tools.get, { toolId: drill })).toMatchObject({ isMine: true });
   });
@@ -163,7 +163,7 @@ describe("changing listings", () => {
   it("hides a removed listing but keeps the record", async () => {
     await as.admin.mutation(api.tools.remove, { toolId: drill });
 
-    expect(await as.visitor.query(api.tools.listPublic)).toEqual([]);
+    expect(await as.visitor.query(api.tools.listPublic, { today: "2027-01-10" })).toEqual([]);
     expect((await as.sara.query(api.tools.list, FIRST_PAGE)).page).toEqual([]);
     expect(await as.tom.query(api.tools.listMine)).toEqual([]);
     expect(await as.sara.query(api.tools.get, { toolId: drill })).toBeNull();

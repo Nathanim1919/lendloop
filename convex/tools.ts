@@ -5,7 +5,9 @@ import {
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
+import { isDay } from "./lib/dates";
 import { appError, publicQuery, userMutation, userQuery } from "./lib/functions";
+import { loansOfTool } from "./lib/loans";
 import {
   categoryValidator,
   cleanToolText,
@@ -27,10 +29,15 @@ const listing = v.object({
   description: v.string(),
   isMine: v.boolean(),
   owner: v.object({ name: v.string(), isTrustedLender: v.boolean() }),
+  /** Approved loans, so the page can show "On loan until Jan 4". No names. */
+  booked: v.array(v.object({ startDate: v.string(), endDate: v.string() })),
 });
 
 async function toListing(ctx: QueryCtx, viewer: Doc<"users">, tool: Doc<"tools">) {
-  const owner = await ctx.db.get("users", tool.ownerId);
+  const [owner, booked] = await Promise.all([
+    ctx.db.get("users", tool.ownerId),
+    loansOfTool(ctx, tool._id, "approved"),
+  ]);
   return {
     _id: tool._id,
     name: tool.name,
@@ -42,23 +49,36 @@ async function toListing(ctx: QueryCtx, viewer: Doc<"users">, tool: Doc<"tools">
       name: owner?.name ?? "Former neighbor",
       isTrustedLender: owner?.isTrustedLender ?? false,
     },
+    booked: booked.map(({ startDate, endDate }) => ({ startDate, endDate })),
   };
 }
 
 /**
- * The newest listings, for visitors: name and category only. Convex checks the
- * return value, so an extra field is an error instead of a leak.
+ * The newest listings that are not lent out today, for visitors: name and
+ * category only. Convex checks the return value, so an extra field is an error
+ * instead of a leak. The page sends `today` because queries must not read the
+ * clock; a false date changes only what that visitor sees.
  */
 export const listPublic = publicQuery({
-  args: {},
+  args: { today: v.string() },
   returns: v.array(v.object({ name: v.string(), category: categoryValidator })),
-  handler: async (ctx) => {
+  handler: async (ctx, { today }) => {
+    if (!isDay(today)) throw appError("INVALID", "Invalid date.");
     const tools = await ctx.db
       .query("tools")
       .withIndex("by_removedAt", (q) => q.eq("removedAt", undefined))
       .order("desc")
       .take(PUBLIC_LIST_SIZE);
-    return tools.map(({ name, category }) => ({ name, category }));
+    const available = await Promise.all(
+      tools.map(async (tool) => {
+        const booked = await loansOfTool(ctx, tool._id, "approved");
+        // Started and not returned: either on loan now, or overdue.
+        return booked.every((loan) => loan.startDate > today);
+      }),
+    );
+    return tools
+      .filter((_, index) => available[index])
+      .map(({ name, category }) => ({ name, category }));
   },
 });
 
@@ -150,17 +170,33 @@ export const update = userMutation({
   },
 });
 
-/** Owner or admin. The record is kept so loan history still makes sense. */
+/**
+ * Owner or admin. The record is kept so loan history still makes sense.
+ * Waiting requests are cancelled. An owner must finish approved loans first; an
+ * admin need not, and those loans stay open until the tool is returned.
+ */
 export const remove = userMutation({
   args: { toolId: v.id("tools") },
   returns: v.null(),
   handler: async (ctx, { toolId }) => {
-    if (ctx.user.role === "admin") await requireActiveTool(ctx, toolId);
-    else await requireToolOwner(ctx, ctx.user, toolId);
-    await ctx.db.patch("tools", toolId, {
-      removedAt: Date.now(),
-      removedBy: ctx.user._id,
-    });
+    if (ctx.user.role === "admin") {
+      await requireActiveTool(ctx, toolId);
+    } else {
+      await requireToolOwner(ctx, ctx.user, toolId);
+      if ((await loansOfTool(ctx, toolId, "approved")).length > 0) {
+        throw appError("CONFLICT", "This tool has an approved loan. Mark it returned first.");
+      }
+    }
+
+    const removedAt = Date.now();
+    await ctx.db.patch("tools", toolId, { removedAt, removedBy: ctx.user._id });
+    for (const loan of await loansOfTool(ctx, toolId, "pending")) {
+      await ctx.db.patch("loans", loan._id, {
+        status: "cancelled",
+        decidedAt: removedAt,
+        autoClosed: "listing_removed",
+      });
+    }
     return null;
   },
 });
