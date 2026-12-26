@@ -6,6 +6,7 @@ import {
   ACCEPTED_WAIT_MS,
   MAX_ATTEMPTS,
   notificationKind,
+  REPORT_WAIT_MS,
   RETRY_DELAYS_MS,
 } from "./lib/notifications";
 
@@ -101,6 +102,83 @@ export const recordAttempt = internalMutation({
   },
 });
 
+/**
+ * n8n asks to send a notification. The first run to ask gets it; every other
+ * run gets null and must stop. This is what makes a repeated webhook harmless.
+ */
+export const claim = internalMutation({
+  args: { eventId: v.string(), executionId: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      type: notificationKind,
+      to: v.object({ firstName: v.string(), email: v.string() }),
+      toolName: v.string(),
+      startDate: v.string(),
+      endDate: v.string(),
+    }),
+  ),
+  handler: async (ctx, { eventId, executionId }) => {
+    const id = ctx.db.normalizeId("notifications", eventId);
+    const notification = id && (await ctx.db.get("notifications", id));
+    if (!notification) return null;
+
+    if (notification.claimedBy === undefined) {
+      await ctx.db.patch("notifications", notification._id, {
+        status: "claimed",
+        claimedBy: executionId,
+        errorCode: undefined,
+        nextAttemptAt: Date.now() + REPORT_WAIT_MS,
+      });
+    } else if (notification.claimedBy !== executionId || notification.status !== "claimed") {
+      return null;
+    }
+    // Reaching here with an old claim means the same run asked again because
+    // our first answer got lost, so it may have the details once more.
+
+    const loan = await ctx.db.get("loans", notification.loanId);
+    const recipient = await ctx.db.get("users", notification.recipientId);
+    const tool = loan && (await ctx.db.get("tools", loan.toolId));
+    if (!loan || !recipient || !tool) throw new Error("Notification points at missing data");
+    return {
+      type: notification.kind,
+      to: { firstName: recipient.name.split(/\s+/)[0], email: recipient.email },
+      toolName: tool.name,
+      startDate: loan.startDate,
+      endDate: loan.endDate,
+    };
+  },
+});
+
+/** n8n says how sending went. Returns false if this run did not claim it. */
+export const report = internalMutation({
+  args: {
+    eventId: v.string(),
+    executionId: v.string(),
+    status: v.union(v.literal("sent"), v.literal("failed")),
+    errorCode: v.string(),
+  },
+  returns: v.boolean(),
+  handler: async (ctx, { eventId, executionId, status, errorCode }) => {
+    const id = ctx.db.normalizeId("notifications", eventId);
+    const notification = id && (await ctx.db.get("notifications", id));
+    if (!notification || notification.claimedBy !== executionId) return false;
+
+    // The first report counts; a repeat changes nothing. A late report still
+    // counts, because knowing is better than "unconfirmed".
+    if (notification.status === "claimed" || notification.status === "unconfirmed") {
+      await ctx.db.patch("notifications", notification._id, {
+        status,
+        nextAttemptAt: undefined,
+        ...(status === "sent"
+          ? { sentAt: Date.now(), errorCode: undefined }
+          : { errorCode }),
+      });
+    }
+    return true;
+  },
+});
+
 const BATCH = 50;
 
 /** Runs every 30 seconds and restarts everything whose next attempt is due. */
@@ -109,13 +187,23 @@ export const retryDue = internalMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const now = Date.now();
-    const due = (status: "pending" | "accepted") =>
+    const due = (status: "pending" | "accepted" | "claimed") =>
       ctx.db
         .query("notifications")
         .withIndex("by_status_and_nextAttemptAt", (q) =>
           q.eq("status", status).lte("nextAttemptAt", now),
         )
         .take(BATCH);
+
+    // Claimed, then silence. The email may or may not have gone out, so sending
+    // again could make a duplicate. Mark it for a person to look at instead.
+    for (const { _id } of await due("claimed")) {
+      await ctx.db.patch("notifications", _id, {
+        status: "unconfirmed",
+        errorCode: "no_report",
+        nextAttemptAt: undefined,
+      });
+    }
 
     // n8n accepted these but never came back for the details, so offer them
     // again. If the first message does turn up later, only one can be claimed.

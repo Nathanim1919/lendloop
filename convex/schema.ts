@@ -61,6 +61,9 @@ export default defineSchema({
     nextAttemptAt: v.optional(v.number()),
     /** Why the last attempt failed, such as "http_404" or "timeout". */
     errorCode: v.optional(v.string()),
+    /** The one n8n run that may send it. Never changes once set. */
+    claimedBy: v.optional(v.string()),
+    sentAt: v.optional(v.number()),
   })
     .index("by_dedupeKey", ["dedupeKey"])
     .index("by_status_and_nextAttemptAt", ["status", "nextAttemptAt"])

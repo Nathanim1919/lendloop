@@ -37,6 +37,9 @@ export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length;
 /** n8n accepted it but never asked for the details: offer it again after this. */
 export const ACCEPTED_WAIT_MS = 10 * MINUTE;
 
+/** n8n claimed it but never said how it went: call it unconfirmed after this. */
+export const REPORT_WAIT_MS = 15 * MINUTE;
+
 /** Who hears about it: always the person who did not make the change. */
 const RECIPIENT: Record<NotificationKind, "lenderId" | "borrowerId"> = {
   request_created: "lenderId",
