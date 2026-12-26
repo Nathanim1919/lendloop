@@ -16,6 +16,9 @@ fi
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 
+issuer=$(sed -n 's/^CLERK_FRONTEND_API_URL=//p' .env.local | tr -d "\"'")
+[ -n "$issuer" ] || { echo "Set CLERK_FRONTEND_API_URL in .env.local first" >&2; exit 1; }
+npx --no-install convex env set CLERK_JWT_ISSUER_DOMAIN "$issuer"
 npx --no-install convex env set --force --from-file "$ENV_FILE"
 
 n8n_exec() { docker compose exec -T n8n "$@"; }

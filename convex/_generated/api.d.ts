@@ -11,6 +11,7 @@
 import type * as http from "../http.js";
 import type * as lib_hmac from "../lib/hmac.js";
 import type * as n8n from "../n8n.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -22,6 +23,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/hmac": typeof lib_hmac;
   n8n: typeof n8n;
+  users: typeof users;
 }>;
 
 /**
