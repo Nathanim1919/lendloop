@@ -48,7 +48,8 @@ let t: Awaited<ReturnType<typeof setup>>["t"];
 let as: Awaited<ReturnType<typeof setup>>["as"];
 let drill: Id<"tools">;
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  // Faking setTimeout too keeps scheduled sends from running by themselves.
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   setToday(TODAY);
   ({ t, as, drill } = await setup());
 });

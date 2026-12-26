@@ -1,5 +1,6 @@
 import type { Infer } from "convex/values";
 import { literals } from "convex-helpers/validators";
+import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 
@@ -22,6 +23,19 @@ export const notificationStatus = literals(
   "failed", // gave up, or n8n reported an error
   "unconfirmed", // claimed, but n8n never said how it ended
 );
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+
+/**
+ * How long to wait after each attempt before the next. Growing gaps give n8n
+ * time to come back: the last attempt is a bit over an hour after the first.
+ */
+export const RETRY_DELAYS_MS = [30 * SECOND, 2 * MINUTE, 10 * MINUTE, 60 * MINUTE, MINUTE];
+export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length;
+
+/** n8n accepted it but never asked for the details: offer it again after this. */
+export const ACCEPTED_WAIT_MS = 10 * MINUTE;
 
 /** Who hears about it: always the person who did not make the change. */
 const RECIPIENT: Record<NotificationKind, "lenderId" | "borrowerId"> = {
@@ -50,12 +64,16 @@ export async function saveNotification(
     .unique();
   if (existing) return;
 
-  await ctx.db.insert("notifications", {
+  const notificationId = await ctx.db.insert("notifications", {
     dedupeKey,
     kind,
     loanId: loan._id,
     recipientId: loan[RECIPIENT[kind]],
     status: "pending",
     attempts: 0,
+    nextAttemptAt: Date.now(),
   });
+  // Scheduling is part of the transaction too. It normally delivers at once;
+  // `retryDue` covers the times it does not.
+  await ctx.scheduler.runAfter(0, internal.notifications.dispatch, { notificationId });
 }

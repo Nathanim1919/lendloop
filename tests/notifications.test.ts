@@ -34,7 +34,8 @@ let t: Awaited<ReturnType<typeof setup>>["t"];
 let as: Awaited<ReturnType<typeof setup>>["as"];
 let drill: Id<"tools">;
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  // Faking setTimeout too keeps scheduled sends from running by themselves.
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(new Date("2027-01-10T17:00:00Z"));
   ({ t, as, drill } = await setup());
 });
@@ -117,6 +118,7 @@ describe("saving notifications", () => {
       "dedupeKey",
       "kind",
       "loanId",
+      "nextAttemptAt",
       "recipientId",
       "status",
     ]);

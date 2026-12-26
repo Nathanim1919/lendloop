@@ -57,7 +57,12 @@ export default defineSchema({
     status: notificationStatus,
     /** How many times Convex has tried to hand it to n8n. */
     attempts: v.number(),
+    /** When to try again if nothing has moved on by then. */
+    nextAttemptAt: v.optional(v.number()),
+    /** Why the last attempt failed, such as "http_404" or "timeout". */
+    errorCode: v.optional(v.string()),
   })
     .index("by_dedupeKey", ["dedupeKey"])
+    .index("by_status_and_nextAttemptAt", ["status", "nextAttemptAt"])
     .index("by_loanId", ["loanId"]),
 });

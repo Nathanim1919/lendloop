@@ -47,7 +47,7 @@ If n8n is down, lending still works. Notifications wait, and the admin can see t
 
 **loans**: `toolId`, `lenderId`, `borrowerId`, `startDate`, `endDate`, `status`, `decidedAt?`, `returnedAt?`
 
-**notifications**: `dedupeKey`, `kind`, `loanId`, `recipientId`, `status`, `attempts`, `claimedBy?`, `sentAt?`, `errorCode?`
+**notifications**: `dedupeKey`, `kind`, `loanId`, `recipientId`, `status`, `attempts`, `nextAttemptAt?`, `claimedBy?`, `sentAt?`, `errorCode?`
 
 **workflowFailures**: `workflow`, `executionId`, `errorCode`, `createdAt`
 
@@ -125,7 +125,7 @@ sequenceDiagram
 ```
 
 1. The notification is saved in the same transaction as the loan change. One cannot exist without the other.
-2. Failed dispatches retry with growing delays, up to 5 attempts, then become `failed` and appear on the admin page.
+2. Failed dispatches retry with growing delays, up to 5 attempts over a bit more than an hour, then become `failed` and appear on the admin page.
 3. A Convex cron picks up anything stuck, including dispatches that never ran.
 4. **n8n must claim a notification before sending it.** Only one execution can win, so duplicate webhooks do not create duplicate emails.
 5. The webhook contains no personal data. n8n gets it only after a valid claim.
