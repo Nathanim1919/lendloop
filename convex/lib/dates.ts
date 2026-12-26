@@ -6,6 +6,9 @@
 
 export type Day = string;
 
+export const MAX_LOAN_DAYS = 30;
+export const MAX_DAYS_AHEAD = 180;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const toMs = (day: Day) => Date.parse(`${day}T00:00:00Z`);

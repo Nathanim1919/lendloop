@@ -5,8 +5,7 @@ import { env, type QueryCtx } from "../_generated/server";
 import { dayIn, isOverdue, overlaps, type Day } from "./dates";
 import { appError } from "./functions";
 
-export const MAX_LOAN_DAYS = 30;
-export const MAX_DAYS_AHEAD = 180;
+export const DEFAULT_TIMEZONE = "America/New_York";
 
 export const loanStatus = literals("pending", "approved", "declined", "cancelled", "returned");
 export type LoanStatus = Infer<typeof loanStatus>;
@@ -31,7 +30,7 @@ export function requireMove(loan: Doc<"loans">, to: LoanStatus) {
 
 /** Today in the neighborhood. For mutations only: queries must not read the clock. */
 export function neighborhoodToday(): Day {
-  return dayIn(env.NEIGHBORHOOD_TIMEZONE ?? "America/New_York", Date.now());
+  return dayIn(env.NEIGHBORHOOD_TIMEZONE ?? DEFAULT_TIMEZONE, Date.now());
 }
 
 /** A loan this user takes part in, in the given role. Admins get no exception. */

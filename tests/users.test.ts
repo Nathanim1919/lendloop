@@ -122,3 +122,22 @@ describe("setTrustedLender", () => {
     expect(await t.withIdentity(TOM).query(api.users.me)).toMatchObject({ isTrustedLender: false });
   });
 });
+
+describe("listUsers", () => {
+  it("is for admins only, because it includes emails", async () => {
+    const t = setup();
+    await t.withIdentity(SARA).mutation(api.users.store);
+    await t.withIdentity(TOM).mutation(api.users.store);
+    await t.mutation(internal.users.makeAdmin, { email: SARA.email });
+    const args = { paginationOpts: { numItems: 10, cursor: null } };
+
+    const { page } = await t.withIdentity(SARA).query(api.admin.listUsers, args);
+    expect(page.map((user) => user.email).sort()).toEqual([SARA.email, TOM.email]);
+    await expect(t.withIdentity(TOM).query(api.admin.listUsers, args)).rejects.toEqual(
+      errorCode("FORBIDDEN"),
+    );
+    await expect(t.query(api.admin.listUsers, args)).rejects.toEqual(
+      errorCode("UNAUTHENTICATED"),
+    );
+  });
+});

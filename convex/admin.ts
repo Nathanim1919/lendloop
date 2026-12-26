@@ -58,3 +58,28 @@ export const setTrustedLender = adminMutation({
     return null;
   },
 });
+
+/** Everyone, newest first. Emails tell apart people who share a name. */
+export const listUsers = adminQuery({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(
+    v.object({
+      _id: v.id("users"),
+      name: v.string(),
+      email: v.string(),
+      isTrustedLender: v.boolean(),
+    }),
+  ),
+  handler: async (ctx, { paginationOpts }) => {
+    const result = await ctx.db.query("users").order("desc").paginate(paginationOpts);
+    return {
+      ...result,
+      page: result.page.map(({ _id, name, email, isTrustedLender }) => ({
+        _id,
+        name,
+        email,
+        isTrustedLender,
+      })),
+    };
+  },
+});

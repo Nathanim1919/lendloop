@@ -1,13 +1,22 @@
-import { SignInStatus } from "@/components/sign-in-status";
+import { AvailableTools, HomeActions } from "@/components/home-page";
 
-export default function Home() {
+export default function Page() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 p-6">
-      <div>
-        <h1 className="text-3xl font-semibold">LendLoop</h1>
-        <p className="mt-2 text-lg">Borrow tools from your neighbors, and lend yours.</p>
-      </div>
-      <SignInStatus />
-    </main>
+    <>
+      <section className="max-w-2xl space-y-6 py-8 sm:py-14">
+        <h1 className="text-4xl font-semibold text-balance sm:text-5xl">
+          Borrow the ladder. Lend the drill.
+        </h1>
+        <p className="text-lg text-muted">
+          LendLoop is where neighbors share tools they only need now and then. Pick your dates, ask
+          the owner, and bring it back on time.
+        </p>
+        <HomeActions />
+      </section>
+      <section>
+        <h2 className="mb-2 text-xl font-semibold">Available today</h2>
+        <AvailableTools />
+      </section>
+    </>
   );
 }

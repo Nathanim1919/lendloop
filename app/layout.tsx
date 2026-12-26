@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
+import { AccountProvider } from "@/components/account";
 import { ConvexClientProvider } from "@/components/convex-client-provider";
+import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,7 +29,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ClerkProvider>
-          <ConvexClientProvider>{children}</ConvexClientProvider>
+          <ConvexClientProvider>
+            <AccountProvider>
+              <SiteHeader />
+              <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+                {children}
+              </main>
+            </AccountProvider>
+          </ConvexClientProvider>
         </ClerkProvider>
       </body>
     </html>

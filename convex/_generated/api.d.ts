@@ -19,6 +19,7 @@ import type * as lib_tools from "../lib/tools.js";
 import type * as loans from "../loans.js";
 import type * as n8n from "../n8n.js";
 import type * as seed from "../seed.js";
+import type * as settings from "../settings.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
 
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   loans: typeof loans;
   n8n: typeof n8n;
   seed: typeof seed;
+  settings: typeof settings;
   tools: typeof tools;
   users: typeof users;
 }>;

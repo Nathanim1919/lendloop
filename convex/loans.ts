@@ -5,14 +5,19 @@ import {
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-import { addDays, daysBetween, isDay, overlaps } from "./lib/dates";
+import {
+  addDays,
+  daysBetween,
+  isDay,
+  MAX_DAYS_AHEAD,
+  MAX_LOAN_DAYS,
+  overlaps,
+} from "./lib/dates";
 import { appError, userMutation, userQuery } from "./lib/functions";
 import {
   autoClosedReason,
   loansOfTool,
   loanStatus,
-  MAX_DAYS_AHEAD,
-  MAX_LOAN_DAYS,
   neighborhoodToday,
   requireLoanAs,
   requireMove,
