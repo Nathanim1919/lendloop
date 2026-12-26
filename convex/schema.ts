@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { autoClosedReason, loanStatus } from "./lib/loans";
+import { notificationKind, notificationStatus } from "./lib/notifications";
 import { toolInput } from "./lib/tools";
 
 export default defineSchema({
@@ -43,4 +44,20 @@ export default defineSchema({
     .index("by_borrowerId", ["borrowerId"])
     .index("by_lenderId_and_status", ["lenderId", "status"])
     .index("by_status_and_endDate", ["status", "endDate"]),
+
+  /**
+   * The outbox: messages to deliver, saved together with the loan change that
+   * caused them. It holds IDs only, never a name, an email or message text.
+   */
+  notifications: defineTable({
+    dedupeKey: v.string(),
+    kind: notificationKind,
+    loanId: v.id("loans"),
+    recipientId: v.id("users"),
+    status: notificationStatus,
+    /** How many times Convex has tried to hand it to n8n. */
+    attempts: v.number(),
+  })
+    .index("by_dedupeKey", ["dedupeKey"])
+    .index("by_loanId", ["loanId"]),
 });

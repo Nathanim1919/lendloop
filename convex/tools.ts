@@ -8,6 +8,7 @@ import type { QueryCtx } from "./_generated/server";
 import { isDay } from "./lib/dates";
 import { appError, publicQuery, userMutation, userQuery } from "./lib/functions";
 import { loansOfTool } from "./lib/loans";
+import { saveNotification } from "./lib/notifications";
 import {
   categoryValidator,
   cleanToolText,
@@ -204,6 +205,7 @@ export const remove = userMutation({
         decidedAt: removedAt,
         autoClosed: "listing_removed",
       });
+      await saveNotification(ctx, "listing_removed", loan);
     }
     return null;
   },

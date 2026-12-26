@@ -23,6 +23,7 @@ import {
   requireMove,
   requireToolFree,
 } from "./lib/loans";
+import { saveNotification } from "./lib/notifications";
 import { requireActiveTool } from "./lib/tools";
 
 const loanView = v.object({
@@ -121,13 +122,15 @@ export const request = userMutation({
       throw appError("CONFLICT", "You have already asked for this tool on those dates.");
     }
 
-    return await ctx.db.insert("loans", {
+    const people = { lenderId: tool.ownerId, borrowerId: ctx.user._id };
+    const loanId = await ctx.db.insert("loans", {
       toolId,
-      lenderId: tool.ownerId,
-      borrowerId: ctx.user._id,
+      ...people,
       ...dates,
       status: "pending",
     });
+    await saveNotification(ctx, "request_created", { _id: loanId, ...people });
+    return loanId;
   },
 });
 
@@ -138,6 +141,7 @@ export const cancel = userMutation({
     const loan = await requireLoanAs(ctx, ctx.user, "borrower", loanId);
     requireMove(loan, "cancelled");
     await ctx.db.patch("loans", loanId, { status: "cancelled", decidedAt: Date.now() });
+    await saveNotification(ctx, "request_cancelled", loan);
     return null;
   },
 });
@@ -149,6 +153,7 @@ export const decline = userMutation({
     const loan = await requireLoanAs(ctx, ctx.user, "lender", loanId);
     requireMove(loan, "declined");
     await ctx.db.patch("loans", loanId, { status: "declined", decidedAt: Date.now() });
+    await saveNotification(ctx, "request_declined", loan);
     return null;
   },
 });
@@ -173,6 +178,7 @@ export const approve = userMutation({
 
     const decidedAt = Date.now();
     await ctx.db.patch("loans", loanId, { status: "approved", decidedAt });
+    await saveNotification(ctx, "request_approved", loan);
 
     for (const other of await loansOfTool(ctx, loan.toolId, "pending")) {
       if (other._id !== loanId && overlaps(other, loan)) {
@@ -181,6 +187,7 @@ export const approve = userMutation({
           decidedAt,
           autoClosed: "dates_taken",
         });
+        await saveNotification(ctx, "request_declined", other);
       }
     }
     return null;
@@ -195,6 +202,7 @@ export const markReturned = userMutation({
     const loan = await requireLoanAs(ctx, ctx.user, "lender", loanId);
     requireMove(loan, "returned");
     await ctx.db.patch("loans", loanId, { status: "returned", returnedAt: Date.now() });
+    await saveNotification(ctx, "loan_returned", loan);
     return null;
   },
 });
