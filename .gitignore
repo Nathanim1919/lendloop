@@ -48,3 +48,7 @@ notes/
 
 # convex local deployment
 .convex/
+
+# browser tests
+/test-results/
+/playwright-report/
