@@ -1,0 +1,369 @@
+{
+  "id": "lendloopConnCheck",
+  "name": "LendLoop: connection check",
+  "active": false,
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "Message from Convex",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-ping",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "lendloop-ping"
+    },
+    {
+      "id": "read",
+      "name": "Read signed parts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Rebuild exactly what Convex signed: timestamp, method, path, raw body.\nconst headers = $input.first().json.headers;\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst timestamp = String(headers['x-lendloop-timestamp'] ?? '');\nconst signature = String(headers['x-lendloop-signature'] ?? '');\n\nconst fresh = /^\\d{1,12}$/.test(timestamp)\n  && Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300;\n\nreturn [{ json: {\n  signed: `${timestamp}\\nPOST\\n/webhook/lendloop-ping\\n${raw}`,\n  signature,\n  fresh,\n  raw,\n} }];\n"
+      }
+    },
+    {
+      "id": "expected",
+      "name": "Compute expected signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signed }}",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopConvexToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      }
+    },
+    {
+      "id": "blind-expected",
+      "name": "Blind expected",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.expected }}",
+        "dataPropertyName": "expectedBlind",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopConvexToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      }
+    },
+    {
+      "id": "blind-received",
+      "name": "Blind received",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signature }}",
+        "dataPropertyName": "receivedBlind",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopConvexToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      }
+    },
+    {
+      "id": "check",
+      "name": "Valid and recent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "fresh",
+              "leftValue": "={{ $json.fresh }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "match",
+              "leftValue": "={{ $json.expectedBlind }}",
+              "rightValue": "={{ $json.receivedBlind }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "prepare",
+      "name": "Prepare reply to Convex",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Only reached after the signature check passed.\nconst { message } = JSON.parse($input.first().json.raw);\nconst body = JSON.stringify({ message });\nconst timestamp = String(Math.floor(Date.now() / 1000));\n\nreturn [{ json: {\n  body,\n  timestamp,\n  signed: `${timestamp}\\nPOST\\n/n8n/ping\\n${body}`,\n} }];\n"
+      }
+    },
+    {
+      "id": "sign",
+      "name": "Sign for Convex",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -100
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signed }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopN8nToConvex",
+          "name": "LendLoop: n8n to Convex"
+        }
+      }
+    },
+    {
+      "id": "send",
+      "name": "Send to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3211/n8n/ping",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      }
+    },
+    {
+      "id": "ok",
+      "name": "Reply OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1980,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, convexReplied: $json.message }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "reject",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        120
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Message from Convex": {
+      "main": [
+        [
+          {
+            "node": "Read signed parts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read signed parts": {
+      "main": [
+        [
+          {
+            "node": "Compute expected signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute expected signature": {
+      "main": [
+        [
+          {
+            "node": "Blind expected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blind expected": {
+      "main": [
+        [
+          {
+            "node": "Blind received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blind received": {
+      "main": [
+        [
+          {
+            "node": "Valid and recent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid and recent?": {
+      "main": [
+        [
+          {
+            "node": "Prepare reply to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare reply to Convex": {
+      "main": [
+        [
+          {
+            "node": "Sign for Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign for Convex": {
+      "main": [
+        [
+          {
+            "node": "Send to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Convex": {
+      "main": [
+        [
+          {
+            "node": "Reply OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}
