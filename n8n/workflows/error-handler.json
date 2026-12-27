@@ -1,0 +1,111 @@
+{
+  "id": "lendloopError",
+  "name": "LendLoop: error handler",
+  "active": false,
+  "nodes": [
+    {
+      "id": "trigger",
+      "name": "A workflow broke",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "pick",
+      "name": "Keep only safe details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The error text can contain an email address, so only names leave n8n.\n// If the trigger itself broke there is no run, so make up a number for it.\nconst { execution, workflow } = $input.first().json;\n\nreturn [{ json: {\n  workflow: workflow.name,\n  step: execution?.lastNodeExecuted ?? 'the trigger',\n  executionId: String(execution?.id ?? `trigger-${Date.now()}`),\n} }];\n"
+      }
+    },
+    {
+      "id": "tell",
+      "name": "Tell Convex: something broke",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedReq"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "path": "/n8n/failure",
+            "body": "={{ JSON.stringify($json) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "path",
+              "displayName": "path",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A workflow broke": {
+      "main": [
+        [
+          {
+            "node": "Keep only safe details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep only safe details": {
+      "main": [
+        [
+          {
+            "node": "Tell Convex: something broke",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}

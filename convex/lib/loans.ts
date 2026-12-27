@@ -2,7 +2,7 @@ import type { Infer } from "convex/values";
 import { literals } from "convex-helpers/validators";
 import type { Doc, Id } from "../_generated/dataModel";
 import { env, type QueryCtx } from "../_generated/server";
-import { dayIn, isOverdue, overlaps, type Day } from "./dates";
+import { dayIn, hourIn, isOverdue, overlaps, type Day } from "./dates";
 import { appError } from "./functions";
 
 export const DEFAULT_TIMEZONE = "America/New_York";
@@ -31,6 +31,10 @@ export function requireMove(loan: Doc<"loans">, to: LoanStatus) {
 /** Today in the neighborhood. For mutations only: queries must not read the clock. */
 export function neighborhoodToday(): Day {
   return dayIn(env.NEIGHBORHOOD_TIMEZONE ?? DEFAULT_TIMEZONE, Date.now());
+}
+
+export function neighborhoodHour() {
+  return hourIn(env.NEIGHBORHOOD_TIMEZONE ?? DEFAULT_TIMEZONE, Date.now());
 }
 
 /** A loan this user takes part in, in the given role. Admins get no exception. */

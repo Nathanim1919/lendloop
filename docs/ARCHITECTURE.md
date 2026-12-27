@@ -49,7 +49,7 @@ If n8n is down, lending still works. Notifications wait, and the admin can see t
 
 **notifications**: `dedupeKey`, `kind`, `loanId`, `recipientId`, `status`, `attempts`, `nextAttemptAt?`, `claimedBy?`, `sentAt?`, `errorCode?`
 
-**workflowFailures**: `workflow`, `executionId`, `errorCode`, `createdAt`
+**workflowFailures**: `key`, `workflow`, `step?`
 
 Choices worth explaining:
 
@@ -145,6 +145,8 @@ Reminders use the key `overdue:{loanId}:{date}`, so a loan gets at most one remi
 
 **If n8n never runs**, its error workflow cannot help. A Convex cron checks that overdue loans were claimed that day and raises a warning on the admin page if not.
 
+The error handler is attached to every sending workflow but not to `signed-convex-request.json`. The handler uses that workflow itself, so with Convex down it would keep triggering itself. Its callers wait for it, so they fail and report instead.
+
 ### The honest limit
 
 Exactly-once email is not possible: n8n could crash after sending but before reporting. We choose **no duplicates over guaranteed delivery**. Such a notification is marked `unconfirmed`, shown to the admin, and only resent by hand. An overdue loan gets a new reminder the next day anyway.
@@ -168,7 +170,7 @@ Exactly-once email is not possible: n8n could crash after sending but before rep
 | n8n after claim | Message type, recipient first name and email, tool name, dates, dashboard link |
 | Never sent | Clerk ID, role, description, the other person's email |
 
-n8n is set not to store data from successful runs. Failure records hold an error code, not message content.
+n8n is set not to store data from successful runs. It does store failed runs, which can include one recipient's name and email, so someone can see what went wrong. Failure records in Convex hold only the names of the workflow and the step.
 
 ## 7. User experience
 

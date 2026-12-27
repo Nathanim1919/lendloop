@@ -37,7 +37,7 @@ for file in n8n/workflows/*.json; do
   n8n_exec sh -c 'f=$(mktemp); trap "rm -f $f" EXIT; cat > "$f"; n8n import:workflow --input="$f"' < "$file"
 done
 # Shared workflows go first: the others cannot be published without them.
-for file in n8n/workflows/{signed-convex-request,send-and-report}.json n8n/workflows/*.json; do
+for file in n8n/workflows/{signed-convex-request,error-handler,send-and-report}.json n8n/workflows/*.json; do
   id=$(sed -n 's/^  "id": "\(.*\)",$/\1/p' "$file")
   n8n_exec n8n publish:workflow --id="$id"
 done

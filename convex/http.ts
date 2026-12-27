@@ -99,4 +99,18 @@ signedRoute("/n8n/report", async (ctx, { eventId, executionId, status, errorCode
     : Response.json({ error: "not_your_claim" }, { status: 409 });
 });
 
+const isName = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.length <= 100;
+
+/** "Something broke." Takes names only, never the error text, which may hold an email. */
+signedRoute("/n8n/failure", async (ctx, { workflow, step, executionId }) => {
+  if (!isName(workflow) || !isId(executionId)) return invalidBody();
+  await ctx.runMutation(internal.notifications.recordFailure, {
+    workflow,
+    step: isName(step) ? step : undefined,
+    executionId,
+  });
+  return Response.json({ ok: true });
+});
+
 export default http;

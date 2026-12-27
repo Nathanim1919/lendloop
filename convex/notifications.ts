@@ -1,9 +1,9 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
-import { daysBetween } from "./lib/dates";
-import { neighborhoodToday } from "./lib/loans";
+import { daysBetween, type Day } from "./lib/dates";
+import { neighborhoodHour, neighborhoodToday } from "./lib/loans";
 import { postToN8n } from "./lib/n8n";
 import {
   ACCEPTED_WAIT_MS,
@@ -170,6 +170,21 @@ async function emailDetails(
 /** More than this many overdue at once is a problem for a person, not an email. */
 const MAX_REMINDERS = 100;
 
+const overdueLoans = (ctx: MutationCtx, today: Day) =>
+  ctx.db
+    .query("loans")
+    .withIndex("by_status_and_endDate", (q) => q.eq("status", "approved").lt("endDate", today))
+    .take(MAX_REMINDERS);
+
+async function reminderFor(ctx: MutationCtx, loanId: Id<"loans">, today: Day) {
+  const dedupeKey = `overdue:${loanId}:${today}`;
+  const existing = await ctx.db
+    .query("notifications")
+    .withIndex("by_dedupeKey", (q) => q.eq("dedupeKey", dedupeKey))
+    .unique();
+  return { dedupeKey, existing };
+}
+
 /**
  * n8n's daily job asks who to remind. Each loan gets one notification per day,
  * already claimed by this run, so a second run that day gets nothing to send.
@@ -188,21 +203,14 @@ export const claimOverdue = internalMutation({
   ),
   handler: async (ctx, { executionId }) => {
     const today = neighborhoodToday();
-    const overdue = await ctx.db
-      .query("loans")
-      .withIndex("by_status_and_endDate", (q) => q.eq("status", "approved").lt("endDate", today))
-      .take(MAX_REMINDERS);
+    const overdue = await overdueLoans(ctx, today);
     if (overdue.length === MAX_REMINDERS) {
       console.warn(`${MAX_REMINDERS} or more overdue loans: some may get no reminder`);
     }
 
     const reminders = [];
     for (const { _id: loanId, borrowerId: recipientId, endDate } of overdue) {
-      const dedupeKey = `overdue:${loanId}:${today}`;
-      const existing = await ctx.db
-        .query("notifications")
-        .withIndex("by_dedupeKey", (q) => q.eq("dedupeKey", dedupeKey))
-        .unique();
+      const { dedupeKey, existing } = await reminderFor(ctx, loanId, today);
       // As in `claim`, the same run may ask again if our answer got lost.
       if (existing && (existing.claimedBy !== executionId || existing.status !== "claimed")) {
         continue;
@@ -301,6 +309,47 @@ export const retryDue = internalMutation({
       await ctx.scheduler.runAfter(0, internal.notifications.dispatch, {
         notificationId: _id,
       });
+    }
+    return null;
+  },
+});
+
+async function saveFailure(ctx: MutationCtx, failure: Omit<Doc<"workflowFailures">, "_id" | "_creationTime">) {
+  const existing = await ctx.db
+    .query("workflowFailures")
+    .withIndex("by_key", (q) => q.eq("key", failure.key))
+    .unique();
+  if (!existing) await ctx.db.insert("workflowFailures", failure);
+}
+
+/** n8n's error workflow says that a run broke, and in which box. */
+export const recordFailure = internalMutation({
+  args: { workflow: v.string(), step: v.optional(v.string()), executionId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { workflow, step, executionId }) => {
+    await saveFailure(ctx, { key: `n8n:${executionId}`, workflow, step });
+    return null;
+  },
+});
+
+/** After n8n's second daily run at 13:00. */
+const REMINDERS_DONE_BY_HOUR = 14;
+
+/**
+ * If n8n is switched off, its error workflow is off too and nobody is told. So
+ * Convex checks for itself that today's overdue loans were asked for.
+ */
+export const checkRemindersRan = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (neighborhoodHour() < REMINDERS_DONE_BY_HOUR) return null;
+    const today = neighborhoodToday();
+    for (const { _id } of await overdueLoans(ctx, today)) {
+      if (!(await reminderFor(ctx, _id, today)).existing) {
+        await saveFailure(ctx, { key: `missed:${today}`, workflow: "LendLoop: daily overdue reminders" });
+        return null;
+      }
     }
     return null;
   },

@@ -518,7 +518,8 @@
     "executionOrder": "v1",
     "saveDataSuccessExecution": "none",
     "saveManualExecutions": false,
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "errorWorkflow": "lendloopError"
   },
   "pinData": {}
 }

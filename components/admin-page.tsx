@@ -1,14 +1,21 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import type { LoanStatus } from "@/convex/lib/loans";
-import { formatRange, loanStatusText } from "@/lib/format";
+import {
+  failureReason,
+  formatRange,
+  formatTime,
+  loanStatusText,
+  MESSAGE_LABELS,
+} from "@/lib/format";
 import { useTask, useToday } from "@/lib/hooks";
 import { useAccount } from "./account";
 import {
+  AdminAutomationSkeleton,
   AdminListingsSkeleton,
   AdminLoansSkeleton,
   AdminPeopleSkeleton,
@@ -44,6 +51,7 @@ export function AdminPage() {
   return (
     <div className="space-y-10">
       <h1 className="text-3xl font-semibold">Admin</h1>
+      <Automation />
       <Loans />
       <Listings />
       <People />
@@ -57,6 +65,91 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="mb-3 text-xl font-semibold">{title}</h2>
       {children}
     </section>
+  );
+}
+
+type Problems = FunctionReturnType<typeof api.admin.automationProblems>;
+
+function Automation() {
+  const problems = useQuery(api.admin.automationProblems);
+  return (
+    <Section title="Automation">
+      {!problems ? (
+        <AdminAutomationSkeleton />
+      ) : problems.messages.length + problems.workflows.length === 0 ? (
+        <Empty title="No problems with emails or reminders." />
+      ) : (
+        <ul className={rowBox}>
+          {problems.workflows.map((failure) => (
+            <FailureRow key={failure._id} failure={failure} />
+          ))}
+          {problems.messages.map((message) => (
+            <MessageRow key={message._id} message={message} />
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+function FailureRow({ failure }: { failure: Problems["workflows"][number] }) {
+  const dismiss = useMutation(api.admin.dismissFailure);
+  const { run, pending, error } = useTask();
+  return (
+    <li className={row}>
+      <div className="min-w-0">
+        <p className="font-medium break-words">{failure.workflow}</p>
+        <p className="text-sm text-muted">
+          {failure.step
+            ? `Stopped at "${failure.step}". Open n8n for details.`
+            : "Did not run today. Check that n8n is on."}{" "}
+          {formatTime(failure._creationTime)}
+        </p>
+      </div>
+      <button
+        type="button"
+        disabled={pending}
+        className={secondaryButton}
+        onClick={() => void run(() => dismiss({ failureId: failure._id }))}
+      >
+        Dismiss
+      </button>
+      <ErrorNote>{error}</ErrorNote>
+    </li>
+  );
+}
+
+function MessageRow({ message }: { message: Problems["messages"][number] }) {
+  const sendAgain = useMutation(api.admin.sendAgain);
+  const { run, pending, error } = useTask();
+  const send = () => void run(() => sendAgain({ notificationId: message._id }));
+  return (
+    <li className={row}>
+      <div className="min-w-0">
+        <p className="font-medium break-words">
+          {MESSAGE_LABELS[message.kind]}: {message.toolName}
+        </p>
+        <p className="text-sm text-muted">
+          To {message.recipientName}. {failureReason(message.errorCode)}{" "}
+          {formatTime(message._creationTime)}
+        </p>
+      </div>
+      {message.kind === "overdue_reminder" ? (
+        <p className="text-sm text-muted">Tries again tomorrow</p>
+      ) : message.status === "unconfirmed" ? (
+        <ConfirmButton
+          label="Send again"
+          confirmLabel="Send, even if it arrives twice"
+          disabled={pending}
+          onConfirm={send}
+        />
+      ) : (
+        <button type="button" disabled={pending} className={secondaryButton} onClick={send}>
+          Send again
+        </button>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+    </li>
   );
 }
 

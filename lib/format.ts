@@ -1,6 +1,7 @@
-import { ConvexError } from "convex/values";
+import { ConvexError, type Infer } from "convex/values";
 import { daysBetween, isOverdue, type Day } from "@/convex/lib/dates";
 import type { LoanStatus } from "@/convex/lib/loans";
+import type { notificationKind } from "@/convex/lib/notifications";
 import type { TOOL_CATEGORIES, TOOL_CONDITIONS } from "@/convex/lib/toolOptions";
 
 export const CATEGORY_LABELS: Record<(typeof TOOL_CATEGORIES)[number], string> = {
@@ -89,6 +90,39 @@ export function loanStatusText(
       return { text: `Due ${formatDay(loan.endDate, today)}`, tone: "good" };
     }
   }
+}
+
+type MessageKind = Infer<typeof notificationKind>;
+
+export const MESSAGE_LABELS: Record<MessageKind, string> = {
+  request_created: "New request",
+  request_approved: "Request approved",
+  request_declined: "Request declined",
+  request_cancelled: "Request cancelled",
+  listing_removed: "Listing removed",
+  loan_returned: "Tool returned",
+  overdue_reminder: "Overdue reminder",
+};
+
+const REASONS: Record<string, string> = {
+  no_report: "n8n took it but never said whether it was sent.",
+  mail_unreachable: "The mail server could not be reached.",
+  mail_error: "The mail server refused it or stopped answering.",
+};
+
+const HANDOVER = /^(http_\d+|timeout|unreachable|not_configured|no_answer|not_claimed)$/;
+
+/** Why a message did not arrive. The code stays visible for looking things up. */
+export function failureReason(errorCode: string) {
+  if (REASONS[errorCode]) return REASONS[errorCode];
+  return HANDOVER.test(errorCode)
+    ? `Convex could not hand it to n8n (${errorCode}).`
+    : `n8n could not send it (${errorCode}).`;
+}
+
+/** "Dec 27, 5:10 PM", in the reader's own timezone. */
+export function formatTime(ms: number) {
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(ms);
 }
 
 /** Our own errors have a message written for people. Others stay hidden. */

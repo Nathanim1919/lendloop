@@ -61,11 +61,20 @@ export default defineSchema({
     nextAttemptAt: v.optional(v.number()),
     /** Why the last attempt failed, such as "http_404" or "timeout". */
     errorCode: v.optional(v.string()),
-    /** The one n8n run that may send it. Never changes once set. */
+    /** The one n8n run that may send it. Only an admin's "Send again" clears it. */
     claimedBy: v.optional(v.string()),
     sentAt: v.optional(v.number()),
   })
     .index("by_dedupeKey", ["dedupeKey"])
     .index("by_status_and_nextAttemptAt", ["status", "nextAttemptAt"])
     .index("by_loanId", ["loanId"]),
+
+  /** Automation that broke, for the admin page. Never holds message content. */
+  workflowFailures: defineTable({
+    /** Makes a repeated report harmless: "n8n:{executionId}" or "missed:{date}". */
+    key: v.string(),
+    workflow: v.string(),
+    /** The n8n box that failed. Missing if the workflow never ran at all. */
+    step: v.optional(v.string()),
+  }).index("by_key", ["key"]),
 });

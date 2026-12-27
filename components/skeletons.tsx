@@ -279,6 +279,9 @@ export const AdminLoansSkeleton = () => (
 export const AdminListingsSkeleton = () => (
   <RowsSkeleton label="Loading listings…" count={4} detail buttons={["w-24"]} />
 );
+export const AdminAutomationSkeleton = () => (
+  <RowsSkeleton label="Checking automation…" count={1} detail buttons={["w-28"]} />
+);
 export const AdminPeopleSkeleton = () => (
   <RowsSkeleton label="Loading people…" count={4} detail buttons={["w-36"]} />
 );

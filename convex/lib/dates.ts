@@ -40,6 +40,13 @@ export function dayIn(timeZone: string, nowMs: number): Day {
   }).format(nowMs);
 }
 
+/** The hour, 0 to 23, in the given timezone. */
+export function hourIn(timeZone: string, nowMs: number) {
+  return Number(
+    new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(nowMs),
+  );
+}
+
 type Range = { startDate: Day; endDate: Day };
 
 /** Both ends count: a loan ending on the 5th clashes with one starting then. */
