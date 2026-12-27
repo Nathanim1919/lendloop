@@ -23,7 +23,7 @@ import {
   requireMove,
   requireToolFree,
 } from "./lib/loans";
-import { saveNotification } from "./lib/notifications";
+import { lastEmail, lastEmailView, saveNotification } from "./lib/notifications";
 import { requireActiveTool } from "./lib/tools";
 
 const loanView = v.object({
@@ -36,12 +36,14 @@ const loanView = v.object({
   endDate: v.string(),
   status: loanStatus,
   autoClosed: v.optional(autoClosedReason),
+  lastEmail: lastEmailView,
 });
 
 async function toView(ctx: QueryCtx, loan: Doc<"loans">, neighborId: Id<"users">) {
-  const [tool, neighbor] = await Promise.all([
+  const [tool, neighbor, email] = await Promise.all([
     ctx.db.get("tools", loan.toolId),
     ctx.db.get("users", neighborId),
+    lastEmail(ctx, loan._id),
   ]);
   return {
     _id: loan._id,
@@ -52,6 +54,7 @@ async function toView(ctx: QueryCtx, loan: Doc<"loans">, neighborId: Id<"users">
     endDate: loan.endDate,
     status: loan.status,
     autoClosed: loan.autoClosed,
+    lastEmail: email,
   };
 }
 

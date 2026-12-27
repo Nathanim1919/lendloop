@@ -1,8 +1,9 @@
-import type { Infer } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { literals } from "convex-helpers/validators";
 import { internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { neighborhoodDay } from "./loans";
 
 export const notificationKind = literals(
   "request_created",
@@ -81,4 +82,19 @@ export async function saveNotification(
   // Scheduling is part of the transaction too. It normally delivers at once;
   // `retryDue` covers the times it does not.
   await ctx.scheduler.runAfter(0, internal.notifications.dispatch, { notificationId });
+}
+
+export const lastEmailView = v.union(
+  v.null(),
+  v.object({ kind: notificationKind, sentOn: v.string() }),
+);
+
+/** The latest email about a loan that really went out. Says nothing about who got it. */
+export async function lastEmail(ctx: QueryCtx, loanId: Id<"loans">) {
+  const sent = await ctx.db
+    .query("notifications")
+    .withIndex("by_loanId_and_sentAt", (q) => q.eq("loanId", loanId).gt("sentAt", 0))
+    .order("desc")
+    .first();
+  return sent?.sentAt ? { kind: sent.kind, sentOn: neighborhoodDay(sent.sentAt) } : null;
 }

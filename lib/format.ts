@@ -104,6 +104,24 @@ export const MESSAGE_LABELS: Record<MessageKind, string> = {
   overdue_reminder: "Overdue reminder",
 };
 
+const EMAIL_SENT: Record<MessageKind, string> = {
+  request_created: "Request email sent",
+  request_approved: "Approval email sent",
+  request_declined: "Answer sent by email",
+  request_cancelled: "Cancellation email sent",
+  listing_removed: "Removal email sent",
+  loan_returned: "Return email sent",
+  overdue_reminder: "Reminder sent",
+};
+
+/** "Reminder sent 2 days ago" */
+export function lastEmailText({ kind, sentOn }: { kind: MessageKind; sentOn: Day }, today: Day) {
+  const days = daysBetween(sentOn, today);
+  // An email just after midnight can arrive before this page knows it is a new day.
+  const when = days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+  return `${EMAIL_SENT[kind]} ${when}`;
+}
+
 const REASONS: Record<string, string> = {
   no_report: "n8n took it but never said whether it was sent.",
   mail_unreachable: "The mail server could not be reached.",

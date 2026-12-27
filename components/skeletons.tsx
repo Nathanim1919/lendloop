@@ -221,6 +221,8 @@ export function ToolFormSkeleton({ title }: { title: string }) {
 type RowShape = {
   /** Second line under the name. */
   detail?: boolean;
+  /** The line about the latest email. */
+  email?: boolean;
   badge?: boolean;
   /** One width for each button. */
   buttons?: string[];
@@ -230,6 +232,7 @@ function RowsSkeleton({
   label,
   count,
   detail = false,
+  email = false,
   badge = false,
   buttons = [],
 }: RowShape & { label: string; count: number }) {
@@ -244,6 +247,7 @@ function RowsSkeleton({
             <div>
               <Line className={nameWidth(index)} />
               {detail && <Line size="sm" className="w-52" />}
+              {email && <Line size="sm" className="w-40" />}
             </div>
             <div className="flex flex-wrap items-center gap-3">
               {badge && <Badge className="w-24" />}
@@ -263,18 +267,19 @@ export const IncomingSkeleton = () => (
     label="Loading incoming requests…"
     count={1}
     detail
+    email
     badge
     buttons={["w-24", "w-24"]}
   />
 );
 export const MyRequestsSkeleton = () => (
-  <RowsSkeleton label="Loading your requests…" count={2} detail badge />
+  <RowsSkeleton label="Loading your requests…" count={2} detail email badge />
 );
 export const MyListingsSkeleton = () => (
   <RowsSkeleton label="Loading your listings…" count={4} badge />
 );
 export const AdminLoansSkeleton = () => (
-  <RowsSkeleton label="Loading loans…" count={4} detail badge />
+  <RowsSkeleton label="Loading loans…" count={4} detail email badge />
 );
 export const AdminListingsSkeleton = () => (
   <RowsSkeleton label="Loading listings…" count={4} detail buttons={["w-24"]} />

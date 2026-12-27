@@ -6,7 +6,7 @@ import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import type { Day } from "@/convex/lib/dates";
-import { availability, formatRange, loanStatusText } from "@/lib/format";
+import { availability, formatRange, lastEmailText, loanStatusText } from "@/lib/format";
 import { useTask, useToday } from "@/lib/hooks";
 import {
   DashboardSectionsSkeleton,
@@ -82,6 +82,9 @@ function LoanRow({
           <p className="text-sm text-muted">
             {who} {loan.neighborName}, {formatRange(loan, today)}
           </p>
+          {loan.lastEmail && (
+            <p className="text-sm text-muted">{lastEmailText(loan.lastEmail, today)}</p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Status {...loanStatusText(loan, today)} />

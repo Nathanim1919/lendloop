@@ -6,6 +6,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import { sign } from "../convex/lib/hmac";
 import { REPORT_WAIT_MS } from "../convex/lib/notifications";
 import schema from "../convex/schema";
+import { lastEmailText } from "../lib/format";
 
 const modules = import.meta.glob("../convex/**/*.*s");
 const newBackend = () => convexTest({ schema, modules });
@@ -231,6 +232,43 @@ describe("daily overdue reminders", () => {
     await markReturned();
     onDay("2027-01-20");
     expect(await ask("run-1")).toEqual([]);
+  });
+});
+
+describe("the latest email shown on a loan", () => {
+  const PAGE = { paginationOpts: { numItems: 5, cursor: null } };
+  const shown = async () => {
+    const sara = t.withIdentity({ subject: "sara", name: "Sara Lee", email: "sara@example.com" });
+    return (await sara.query(api.loans.listBorrowing, PAGE)).page[0].lastEmail;
+  };
+
+  it("appears once it is really sent, and gives way to a newer one", async () => {
+    await claim("run-1");
+    expect(await shown()).toBeNull();
+    await report("run-1", "sent");
+    expect(await shown()).toEqual({ kind: "request_created", sentOn: "2027-01-10" });
+
+    await approve();
+    // Already the 17th in UTC, still the evening of the 16th in New York.
+    vi.setSystemTime(new Date("2027-01-17T03:00:00Z"));
+    const { reminders } = (await post("/n8n/claim-overdue", { executionId: "run-2" })).json;
+    const sent = { eventId: reminders[0].eventId, executionId: "run-2", status: "sent" };
+    await post("/n8n/report", sent);
+    expect(await shown()).toEqual({ kind: "overdue_reminder", sentOn: "2027-01-16" });
+  });
+
+  it("does not count one that failed", async () => {
+    await claim("run-1");
+    await report("run-1", "failed", "mail_error");
+    expect(await shown()).toBeNull();
+  });
+
+  it.each([
+    ["2027-01-10", "Reminder sent today"],
+    ["2027-01-11", "Reminder sent yesterday"],
+    ["2027-01-12", "Reminder sent 2 days ago"],
+  ])("reads well on %s", (today, text) => {
+    expect(lastEmailText({ kind: "overdue_reminder", sentOn: "2027-01-10" }, today)).toBe(text);
   });
 });
 

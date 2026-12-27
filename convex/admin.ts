@@ -6,7 +6,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { adminMutation, adminQuery, appError } from "./lib/functions";
 import { loanStatus } from "./lib/loans";
-import { notificationKind } from "./lib/notifications";
+import { lastEmail, lastEmailView, notificationKind } from "./lib/notifications";
 
 /** Every loan with one status, earliest due date first, so overdue ones lead. */
 export const listLoans = adminQuery({
@@ -20,6 +20,7 @@ export const listLoans = adminQuery({
       startDate: v.string(),
       endDate: v.string(),
       status: loanStatus,
+      lastEmail: lastEmailView,
     }),
   ),
   handler: async (ctx, { paginationOpts, status }) => {
@@ -29,10 +30,11 @@ export const listLoans = adminQuery({
       .paginate(paginationOpts);
     const page = await Promise.all(
       result.page.map(async (loan) => {
-        const [tool, lender, borrower] = await Promise.all([
+        const [tool, lender, borrower, email] = await Promise.all([
           ctx.db.get("tools", loan.toolId),
           ctx.db.get("users", loan.lenderId),
           ctx.db.get("users", loan.borrowerId),
+          lastEmail(ctx, loan._id),
         ]);
         return {
           _id: loan._id,
@@ -42,6 +44,7 @@ export const listLoans = adminQuery({
           startDate: loan.startDate,
           endDate: loan.endDate,
           status: loan.status,
+          lastEmail: email,
         };
       }),
     );

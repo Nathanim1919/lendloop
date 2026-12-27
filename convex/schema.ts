@@ -67,7 +67,7 @@ export default defineSchema({
   })
     .index("by_dedupeKey", ["dedupeKey"])
     .index("by_status_and_nextAttemptAt", ["status", "nextAttemptAt"])
-    .index("by_loanId", ["loanId"]),
+    .index("by_loanId_and_sentAt", ["loanId", "sentAt"]),
 
   /** Automation that broke, for the admin page. Never holds message content. */
   workflowFailures: defineTable({

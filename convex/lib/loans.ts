@@ -30,7 +30,11 @@ export function requireMove(loan: Doc<"loans">, to: LoanStatus) {
 
 /** Today in the neighborhood. For mutations only: queries must not read the clock. */
 export function neighborhoodToday(): Day {
-  return dayIn(env.NEIGHBORHOOD_TIMEZONE ?? DEFAULT_TIMEZONE, Date.now());
+  return neighborhoodDay(Date.now());
+}
+
+export function neighborhoodDay(ms: number): Day {
+  return dayIn(env.NEIGHBORHOOD_TIMEZONE ?? DEFAULT_TIMEZONE, ms);
 }
 
 export function neighborhoodHour() {

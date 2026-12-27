@@ -9,6 +9,7 @@ import {
   failureReason,
   formatRange,
   formatTime,
+  lastEmailText,
   loanStatusText,
   MESSAGE_LABELS,
 } from "@/lib/format";
@@ -190,6 +191,9 @@ function Loans() {
                 <p className="text-sm text-muted">
                   {loan.lenderName} to {loan.borrowerName}, {formatRange(loan, today)}
                 </p>
+                {loan.lastEmail && (
+                  <p className="text-sm text-muted">{lastEmailText(loan.lastEmail, today)}</p>
+                )}
               </div>
               <Status {...loanStatusText(loan, today)} />
             </li>
