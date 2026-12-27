@@ -4,6 +4,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { AccountProvider } from "@/components/account";
 import { ConvexClientProvider } from "@/components/convex-client-provider";
 import { SiteHeader } from "@/components/site-header";
+import { applySavedTheme } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,7 +27,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: applySavedTheme }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <ClerkProvider>
           <ConvexClientProvider>

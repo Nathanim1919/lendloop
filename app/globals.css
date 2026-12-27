@@ -1,36 +1,30 @@
 @import "tailwindcss";
 @import "react-day-picker/style.css";
 
+/* light-dark() picks its first or second color from color-scheme. */
 :root {
-  --background: #f5f6f1;
-  --surface: #ffffff;
-  --foreground: #1b2620;
-  --muted: #56635b;
-  --line: #d5dad0;
-  --accent: #1f5a41;
-  --on-accent: #ffffff;
-  --accent-soft: #dfece4;
-  --warn: #7a4b00;
-  --warn-soft: #fbecd0;
-  --danger: #a12a1c;
-  --danger-soft: #fae3df;
+  color-scheme: light dark;
+  --background: light-dark(#f5f6f1, #121815);
+  --surface: light-dark(#ffffff, #1b231f);
+  --foreground: light-dark(#1b2620, #e8ede9);
+  --muted: light-dark(#56635b, #a3b0a8);
+  --line: light-dark(#d5dad0, #35413a);
+  --accent: light-dark(#1f5a41, #8fd0ae);
+  --on-accent: light-dark(#ffffff, #10231a);
+  --accent-soft: light-dark(#dfece4, #22392e);
+  --warn: light-dark(#7a4b00, #f0c274);
+  --warn-soft: light-dark(#fbecd0, #3b2f17);
+  --danger: light-dark(#a12a1c, #f3a397);
+  --danger-soft: light-dark(#fae3df, #42221d);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #121815;
-    --surface: #1b231f;
-    --foreground: #e8ede9;
-    --muted: #a3b0a8;
-    --line: #35413a;
-    --accent: #8fd0ae;
-    --on-accent: #10231a;
-    --accent-soft: #22392e;
-    --warn: #f0c274;
-    --warn-soft: #3b2f17;
-    --danger: #f3a397;
-    --danger-soft: #42221d;
-  }
+/* Set when someone picks a theme with the header button. */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @theme inline {

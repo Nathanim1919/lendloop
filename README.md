@@ -13,7 +13,7 @@ Built with **Next.js** (App Router), **Clerk**, **Convex**, **n8n** and **TypeSc
 
 ![Dashboard: a request waiting for an answer, and an overdue loan with "Reminder sent today"](docs/screenshots/dashboard.png)
 
-| What a visitor sees | Finding a tool |
+| What a visitor sees | Finding a tool, in the dark theme |
 |---|---|
 | ![Public home page listing tool names and categories](docs/screenshots/home.png) | ![Tool cards showing who lends each tool and which of the next 14 days are free](docs/screenshots/tools.png) |
 

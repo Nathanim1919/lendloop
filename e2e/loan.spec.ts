@@ -106,3 +106,19 @@ test("home page tools ask a visitor to sign in, and open for a neighbor", async 
   await expect(page.getByRole("button", { name: "Ask to borrow" })).toBeVisible();
   await removeTool(lender, lender.url());
 });
+
+test("a visitor can switch theme, and it is remembered", async ({ browser }) => {
+  const page = await (await browser.newContext({ colorScheme: "dark" })).newPage();
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const [light, dark] = ["rgb(245, 246, 241)", "rgb(18, 24, 21)"];
+  const button = page.getByRole("button", { name: "Switch between light and dark" });
+
+  await page.goto("/");
+  expect(await background(), "follows the computer at first").toBe(dark);
+  await expect(async () => {
+    await button.click();
+    expect(await background()).toBe(light);
+  }).toPass();
+  await page.reload();
+  expect(await background(), "remembered after a reload").toBe(light);
+});
