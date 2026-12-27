@@ -1,20 +1,13 @@
 # LendLoop architecture
 
-Status: **draft for discussion**. Nothing is built yet.
-
 LendLoop is a neighborhood tool-lending board. Neighbors list tools, request them for a date range, and get notifications and overdue reminders through n8n.
 
-## 1. What we optimize for
+## 1. Goals
 
-The brief grades five things. Each one gets a deliberate answer.
-
-| They evaluate | Our answer |
-|---|---|
-| Code structure and clarity | Thin UI, all rules in Convex, one loan state machine |
-| Security-minded thinking | Every function authorizes on the server; signed calls both ways; minimal personal data sent to n8n |
-| UX and practicality | One clear next action per loan; works on a phone; useful with no training |
-| Integration reliability | Outbox, retries, claim-before-send, visible failures |
-| Documentation and reasoning | This doc, a short README, and a production note |
+- **Clear code:** a thin UI, all rules in Convex, one loan state machine.
+- **Security:** every function authorizes on the server, calls are signed both ways, and n8n gets little personal data.
+- **Practical to use:** one clear next action per loan, on a phone too.
+- **Reliable integration:** outbox, retries, claim before send, visible failures.
 
 **Out of scope:** payments, chat, photos, maps, ratings. A small app that is finished beats a large one that is not.
 
@@ -37,7 +30,7 @@ flowchart LR
 | Convex | Data, roles, business rules, delivery state | Message wording and sending |
 | n8n | Scheduling, message wording, sending | Any source of truth |
 
-If n8n is down, lending still works. Notifications wait, and the admin can see that they are waiting.
+If n8n is down, lending still works. Notifications wait and are retried, and the admin sees any that failed.
 
 ## 3. Data model
 
@@ -149,7 +142,7 @@ The error handler is attached to every sending workflow but not to `signed-conve
 
 ### The honest limit
 
-Exactly-once email is not possible: n8n could crash after sending but before reporting. We choose **no duplicates over guaranteed delivery**. Such a notification is marked `unconfirmed`, shown to the admin, and only resent by hand. An overdue loan gets a new reminder the next day anyway.
+Exactly-once email is not possible: n8n could crash after sending but before reporting. LendLoop chooses **no duplicates over guaranteed delivery**. Such a notification is marked `unconfirmed`, shown to the admin, and only resent by hand. An overdue loan gets a new reminder the next day anyway.
 
 ## 6. Securing the integration
 
@@ -159,7 +152,7 @@ Exactly-once email is not possible: n8n could crash after sending but before rep
 - **Verification in Convex:** Web Crypto's `verify`, not string comparison.
 - **Verification in n8n:** the Webhook node keeps the raw body, and the Crypto node computes the HMAC using an n8n credential. A plain comparison is not constant-time, so we HMAC both values again before comparing.
 - **Secrets:** Convex environment variables and n8n credentials only. n8n 2.x blocks environment access from Code nodes by default, and we keep that on.
-- **CI check:** fails if exported workflow JSON contains anything that looks like a secret.
+- **CI check:** a test fails if exported workflow JSON contains anything that looks like a secret or a real email address.
 
 ### Data minimization
 
@@ -189,7 +182,7 @@ What should make it feel good:
 - **Incoming requests come first** when any are waiting, with a count.
 - **Unavailable dates are disabled** in the picker, before the user hits an error.
 - **Live updates** from Convex: approve in one window, see it in the other.
-- **Automation activity on each loan** (the bonus): "Reminder sent 2 days ago".
+- **Automation activity on each loan:** "Reminder sent 2 days ago".
 - Helpful empty states, keyboard support, readable contrast, mobile first.
 
 ## 8. Repository
@@ -206,18 +199,18 @@ convex/
   crons.ts
 n8n/workflows/       exported JSON
 tests/               unit and end-to-end
-docs/ARCHITECTURE.md
+docs/
 docker-compose.yml   n8n and Mailpit
 ```
 
-TypeScript strict, Tailwind with shadcn/ui, Next.js 16, n8n 2.x with a pinned image version.
+TypeScript strict, Tailwind, Next.js 16, n8n 2.x with a pinned image version.
 
 ## 9. Running it
 
-**Networking trap:** Convex's cloud cannot call n8n on `localhost`. Two supported setups:
+Setup steps are in the [README](../README.md). Convex's cloud cannot call n8n on `localhost`, so there are two ways to run it:
 
 - **Local (default):** a local Convex deployment, with n8n and Mailpit in Docker. No tunnel needed. Emails appear in Mailpit's web inbox, so the reviewer needs no email account.
-- **Hosted demo:** Vercel, Convex cloud, and a public n8n instance.
+- **Hosted (not set up):** Vercel, Convex cloud, and a public n8n instance.
 
 Reviewers need their own free Clerk keys locally. A seed command creates sample tools and one overdue loan, so reminders can be tested immediately.
 
@@ -226,34 +219,8 @@ Reviewers need their own free Clerk keys locally. A seed command creates sample 
 | Level | Covers |
 |---|---|
 | Convex function tests | Every cell of the permission table, state changes, double-booking |
-| Integration tests | Bad signature, old timestamp, duplicate claim, duplicate result |
-| End to end | List, request, approve, email arrives, return |
-| Manual failure drill | Stop n8n, approve a loan, restart, watch it recover |
+| Integration tests | Bad signature, old timestamp, retries, duplicate claim, duplicate result, no secrets in workflows |
+| End to end | Two people list, request, approve and return a tool, and see each other's changes live |
+| Manual failure drills | n8n off, mail server off, a workflow broken on purpose |
 
-CI runs type checking, lint, tests and the secret check.
-
-## 11. Build order
-
-1. **Prove the risky part:** local Convex and n8n exchanging one signed message in both directions.
-2. Schema, auth, permissions, loan rules, with tests.
-3. Screens for listing, borrowing and approving.
-4. Outbox and the notification workflow.
-5. Reminders, error workflow, admin health, activity timeline.
-6. Polish, seed data, README, hosted demo, short video.
-
-If time runs short, cut in this order: video, hosted demo, admin health page styling. Never cut permission tests, signatures or the README.
-
-## 12. For production
-
-Add rate limits, secret rotation, an email provider with bounce handling, Sentry or Datadog alerts, an audit log, data retention and account deletion, separate environments, and n8n on Postgres with queue mode.
-
-## 13. Open decisions
-
-| Question | Proposal | Alternative |
-|---|---|---|
-| Notification channel | Email through Mailpit | Discord: quick to demo, but one shared channel exposes private loans |
-| Who marks a loan returned? | Lender, who has the tool back | Borrower marks, lender confirms |
-| Overlapping requests on approval | Auto-decline and notify | Leave pending |
-| Hosted demo | Yes, if n8n hosting is available | Local only, plus a video |
-
-**To confirm in step 1:** n8n in Docker can reach local Convex, raw-body signatures match for non-English text, and the Clerk token includes the user's email.
+CI runs type checking, lint and the first two levels.
