@@ -5,7 +5,7 @@ export default function Page() {
     <>
       <section className="max-w-2xl space-y-6 py-8 sm:py-14">
         <h1 className="text-4xl font-semibold text-balance sm:text-5xl">
-          Borrow the ladder. Lend the drill.
+          Borrow what you need. Lend what you don’t.
         </h1>
         <p className="text-lg text-muted">
           LendLoop is where neighbors share tools they only need now and then. Pick your dates, ask

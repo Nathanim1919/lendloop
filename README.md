@@ -11,6 +11,12 @@ Built with **Next.js** (App Router), **Clerk**, **Convex**, **n8n** and **TypeSc
 | **Admins** | Remove any listing, see all loans, mark Trusted Lenders, see and fix automation problems |
 | **n8n** | Emails people when a request changes, and reminds borrowers once a day when a tool is overdue |
 
+![Dashboard: a request waiting for an answer, and an overdue loan with "Reminder sent today"](docs/screenshots/dashboard.png)
+
+| What a visitor sees | Finding a tool |
+|---|---|
+| ![Public home page listing tool names and categories](docs/screenshots/home.png) | ![Tool cards showing who lends each tool and which of the next 14 days are free](docs/screenshots/tools.png) |
+
 More detail: [architecture](docs/ARCHITECTURE.md) · [decisions and trade-offs](docs/DECISIONS.md)
 
 ## How it fits together
