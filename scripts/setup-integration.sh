@@ -27,12 +27,17 @@ n8n_exec() { docker compose exec -T n8n "$@"; }
 n8n_exec sh -c 'umask 077; f=$(mktemp); trap "rm -f $f" EXIT; cat > "$f"; n8n import:credentials --input="$f"' <<JSON
 [
   {"id":"lendloopConvexToN8n","name":"LendLoop: Convex to n8n","type":"crypto","data":{"hmacSecret":"$CONVEX_TO_N8N_SECRET"}},
-  {"id":"lendloopN8nToConvex","name":"LendLoop: n8n to Convex","type":"crypto","data":{"hmacSecret":"$N8N_TO_CONVEX_SECRET"}}
+  {"id":"lendloopN8nToConvex","name":"LendLoop: n8n to Convex","type":"crypto","data":{"hmacSecret":"$N8N_TO_CONVEX_SECRET"}},
+  {"id":"lendloopSmtp","name":"LendLoop: email","type":"smtp","data":{"host":"mailpit","port":1025,"secure":false,"disableStartTls":true,"user":"","password":""}}
 ]
 JSON
 
+# Import them all before publishing, because some workflows call another one.
 for file in n8n/workflows/*.json; do
   n8n_exec sh -c 'f=$(mktemp); trap "rm -f $f" EXIT; cat > "$f"; n8n import:workflow --input="$f"' < "$file"
+done
+# The shared workflow goes first: the others cannot be published without it.
+for file in n8n/workflows/signed-convex-request.json n8n/workflows/*.json; do
   id=$(sed -n 's/^  "id": "\(.*\)",$/\1/p' "$file")
   n8n_exec n8n publish:workflow --id="$id"
 done

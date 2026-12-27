@@ -1,0 +1,697 @@
+{
+  "id": "lendloopNotify",
+  "name": "LendLoop: request notification",
+  "active": false,
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "Message from Convex",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-notification",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "lendloop-notification"
+    },
+    {
+      "id": "read",
+      "name": "Read signed parts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Rebuild exactly what Convex signed: timestamp, method, path, raw body.\nconst headers = $input.first().json.headers;\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst timestamp = String(headers['x-lendloop-timestamp'] ?? '');\nconst signature = String(headers['x-lendloop-signature'] ?? '');\n\nconst fresh = /^\\d{1,12}$/.test(timestamp)\n  && Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300;\n\nreturn [{ json: {\n  signed: `${timestamp}\\nPOST\\n/webhook/lendloop-notification\\n${raw}`,\n  signature,\n  fresh,\n  raw,\n} }];\n"
+      }
+    },
+    {
+      "id": "expected",
+      "name": "Compute expected signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signed }}",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopConvexToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      }
+    },
+    {
+      "id": "blind-expected",
+      "name": "Blind expected",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.expected }}",
+        "dataPropertyName": "expectedBlind",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopConvexToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      }
+    },
+    {
+      "id": "blind-received",
+      "name": "Blind received",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signature }}",
+        "dataPropertyName": "receivedBlind",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopConvexToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      }
+    },
+    {
+      "id": "check",
+      "name": "Valid and recent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "fresh",
+              "leftValue": "={{ $json.fresh }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "match",
+              "leftValue": "={{ $json.expectedBlind }}",
+              "rightValue": "={{ $json.receivedBlind }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "reject",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        120
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"unauthorized\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "accept",
+      "name": "Reply: accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":true}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "event",
+      "name": "Read event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Safe to read now: the signature check passed.\nconst { eventId } = JSON.parse($('Valid and recent?').first().json.raw);\nreturn [{ json: { eventId, executionId: String($execution.id) } }];\n"
+      }
+    },
+    {
+      "id": "claim",
+      "name": "Ask Convex: may I send it?",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedReq"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "path": "/n8n/claim",
+            "body": "={{ JSON.stringify({ eventId: $json.eventId, executionId: $json.executionId }) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "path",
+              "displayName": "path",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "mine",
+      "name": "Is it mine to send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "mine",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "stop",
+      "name": "Someone else has it: stop",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        120
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "compose",
+      "name": "Write the email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "const { type, to, toolName, startDate, endDate, dashboardUrl } = $input.first().json;\n\nconst day = (value) => new Date(`${value}T00:00:00Z`).toLocaleDateString('en-US', {\n  timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric',\n});\nconst when = startDate === endDate ? day(startDate) : `${day(startDate)} to ${day(endDate)}`;\nconst tool = toolName.replace(/\\s+/g, ' ');\n\nconst messages = {\n  request_created: [`New request for your ${tool}`,\n    `A neighbor would like to borrow your ${tool}, ${when}. You can approve or decline it on your dashboard.`],\n  request_approved: [`Approved: ${tool}`,\n    `Your request to borrow the ${tool} was approved, ${when}.`],\n  request_declined: [`Not available: ${tool}`,\n    `Your request to borrow the ${tool}, ${when}, was not approved. You can look for another tool or other dates.`],\n  request_cancelled: [`Request cancelled: ${tool}`,\n    `The request to borrow your ${tool}, ${when}, was cancelled. You do not need to do anything.`],\n  listing_removed: [`No longer listed: ${tool}`,\n    `The ${tool} you asked to borrow, ${when}, is no longer listed, so your request was closed.`],\n  loan_returned: [`Returned: ${tool}`,\n    `The ${tool} was marked as returned. Thank you for bringing it back.`],\n};\nif (!messages[type]) throw new Error('Unknown notification type');\nconst [subject, sentence] = messages[type];\n\nreturn [{ json: {\n  to: to.email,\n  subject,\n  text: `Hi ${to.firstName},\\n\\n${sentence}\\n\\n${dashboardUrl}\\n\\nLendLoop`,\n} }];\n"
+      }
+    },
+    {
+      "id": "email",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2420,
+        -100
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <hello@lendloop.example>",
+        "toEmail": "={{ $('Write the email').first().json.to }}",
+        "subject": "={{ $('Write the email').first().json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $('Write the email').first().json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp",
+          "name": "LendLoop: email"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "sent",
+      "name": "Tell Convex: sent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        -200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedReq"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "path": "/n8n/report",
+            "body": "={{ JSON.stringify({ ...$('Read event').first().json, status: 'sent' }) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "path",
+              "displayName": "path",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "why",
+      "name": "Why did it fail?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        40
+      ],
+      "parameters": {
+        "jsCode": "// Try again only if we never reached the mail server. After any other error the\n// email may already be on its way, and a second try could send it twice.\nconst { error } = $input.first().json;\nconst text = typeof error === 'string' ? error : JSON.stringify(error ?? '');\nconst unreachable = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN/.test(text);\n\nreturn [{ json: {\n  tryAgain: unreachable && $runIndex < 4,\n  errorCode: unreachable ? 'mail_unreachable' : 'mail_error',\n} }];\n"
+      }
+    },
+    {
+      "id": "again",
+      "name": "Safe to try again?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "again",
+              "leftValue": "={{ $json.tryAgain }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "wait",
+      "name": "Wait a minute",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2860,
+        -300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 60,
+        "unit": "seconds"
+      },
+      "webhookId": "lendloop-wait"
+    },
+    {
+      "id": "failed",
+      "name": "Tell Convex: failed",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3080,
+        120
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedReq"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "path": "/n8n/report",
+            "body": "={{ JSON.stringify({ ...$('Read event').first().json, status: 'failed', errorCode: $json.errorCode }) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "path",
+              "displayName": "path",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Message from Convex": {
+      "main": [
+        [
+          {
+            "node": "Read signed parts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read signed parts": {
+      "main": [
+        [
+          {
+            "node": "Compute expected signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute expected signature": {
+      "main": [
+        [
+          {
+            "node": "Blind expected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blind expected": {
+      "main": [
+        [
+          {
+            "node": "Blind received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blind received": {
+      "main": [
+        [
+          {
+            "node": "Valid and recent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid and recent?": {
+      "main": [
+        [
+          {
+            "node": "Reply: accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: accepted": {
+      "main": [
+        [
+          {
+            "node": "Read event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read event": {
+      "main": [
+        [
+          {
+            "node": "Ask Convex: may I send it?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Convex: may I send it?": {
+      "main": [
+        [
+          {
+            "node": "Is it mine to send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it mine to send?": {
+      "main": [
+        [
+          {
+            "node": "Write the email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Someone else has it: stop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Tell Convex: sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Why did it fail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Why did it fail?": {
+      "main": [
+        [
+          {
+            "node": "Safe to try again?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safe to try again?": {
+      "main": [
+        [
+          {
+            "node": "Wait a minute",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell Convex: failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait a minute": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}

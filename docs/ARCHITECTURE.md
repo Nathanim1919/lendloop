@@ -129,6 +129,7 @@ sequenceDiagram
 3. A Convex cron picks up anything stuck, including dispatches that never ran.
 4. **n8n must claim a notification before sending it.** Only one execution can win, so duplicate webhooks do not create duplicate emails.
 5. The webhook contains no personal data. n8n gets it only after a valid claim.
+6. If the mail server cannot be reached, n8n tries again each minute, up to 5 times. Any other email error is reported as `failed` and not retried, because the email may already have gone out.
 
 ### Workflows
 
@@ -163,7 +164,7 @@ Exactly-once email is not possible: n8n could crash after sending but before rep
 |---|---|
 | Public page | Tool name, category |
 | Webhook | Event ID, event type |
-| n8n after claim | Recipient first name and email, tool name, dates |
+| n8n after claim | Message type, recipient first name and email, tool name, dates, dashboard link |
 | Never sent | Clerk ID, role, description, the other person's email |
 
 n8n is set not to store data from successful runs. Failure records hold an error code, not message content.

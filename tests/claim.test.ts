@@ -73,6 +73,7 @@ const DETAILS = {
   toolName: "Drill",
   startDate: "2027-01-12",
   endDate: "2027-01-14",
+  dashboardUrl: "http://localhost:3000/dashboard",
 };
 
 describe("claiming", () => {

@@ -116,6 +116,7 @@ export const claim = internalMutation({
       toolName: v.string(),
       startDate: v.string(),
       endDate: v.string(),
+      dashboardUrl: v.string(),
     }),
   ),
   handler: async (ctx, { eventId, executionId }) => {
@@ -146,6 +147,7 @@ export const claim = internalMutation({
       toolName: tool.name,
       startDate: loan.startDate,
       endDate: loan.endDate,
+      dashboardUrl: new URL("/dashboard", process.env.APP_URL ?? "http://localhost:3000").href,
     };
   },
 });
