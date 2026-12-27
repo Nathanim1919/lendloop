@@ -14,6 +14,8 @@ const fetchMock = vi.fn<typeof fetch>();
 
 let t: ReturnType<typeof newBackend>;
 let eventId: Id<"notifications">;
+let approve: () => Promise<unknown>;
+let markReturned: () => Promise<unknown>;
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
@@ -35,11 +37,13 @@ beforeEach(async () => {
     condition: "good",
     description: "Private description",
   });
-  await sara.mutation(api.loans.request, {
+  const loanId = await sara.mutation(api.loans.request, {
     toolId,
     startDate: "2027-01-12",
     endDate: "2027-01-14",
   });
+  approve = () => tom.mutation(api.loans.approve, { loanId });
+  markReturned = () => tom.mutation(api.loans.markReturned, { loanId });
   eventId = (await t.run((ctx) => ctx.db.query("notifications").first()))!._id;
 });
 afterEach(() => {
@@ -164,8 +168,74 @@ describe("when n8n claims it and then goes silent", () => {
   });
 });
 
+describe("daily overdue reminders", () => {
+  const ask = async (executionId: string) =>
+    (await post("/n8n/claim-overdue", { executionId })).json.reminders;
+  const onDay = (day: string) => vi.setSystemTime(new Date(`${day}T17:00:00Z`));
+
+  it("starts the day after the last day, with only what the email needs", async () => {
+    await approve();
+    onDay("2027-01-14");
+    expect(await ask("run-1")).toEqual([]);
+    onDay("2027-01-16");
+    expect(await ask("run-2")).toEqual([
+      {
+        eventId: expect.any(String),
+        to: { firstName: "Sara", email: "sara@example.com" },
+        toolName: "Drill",
+        endDate: "2027-01-14",
+        daysOverdue: 2,
+        dashboardUrl: "http://localhost:3000/dashboard",
+      },
+    ]);
+  });
+
+  it("gives one reminder a day, however often the job runs", async () => {
+    await approve();
+    onDay("2027-01-15");
+    const both = await Promise.all([ask("run-1"), ask("run-2")]);
+    expect(both.flat()).toHaveLength(1);
+    expect(await ask("run-3")).toEqual([]);
+    onDay("2027-01-16");
+    expect(await ask("run-4")).toHaveLength(1);
+  });
+
+  it("repeats the same answer to the same run, until it has reported", async () => {
+    await approve();
+    onDay("2027-01-15");
+    const first = await ask("run-1");
+    expect(await ask("run-1")).toEqual(first);
+    const { status } = await post("/n8n/report", {
+      eventId: first[0].eventId,
+      executionId: "run-1",
+      status: "sent",
+    });
+    expect(status).toBe(200);
+    expect(await ask("run-1")).toEqual([]);
+  });
+
+  it("follows the neighborhood's day, not the server's", async () => {
+    await approve();
+    // Already the 15th in UTC, still the evening of the 14th in New York.
+    vi.setSystemTime(new Date("2027-01-15T03:00:00Z"));
+    expect(await ask("run-1")).toEqual([]);
+  });
+
+  it("skips a request nobody approved", async () => {
+    onDay("2027-01-20");
+    expect(await ask("run-1")).toEqual([]);
+  });
+
+  it("skips a loan that was returned", async () => {
+    await approve();
+    await markReturned();
+    onDay("2027-01-20");
+    expect(await ask("run-1")).toEqual([]);
+  });
+});
+
 describe("the signed addresses", () => {
-  it.each(["/n8n/claim", "/n8n/report"])("%s refuses a wrong signature", async (path) => {
+  it.each(["/n8n/claim", "/n8n/claim-overdue", "/n8n/report"])("%s refuses a wrong signature", async (path) => {
     const fields = { eventId, executionId: "run-1", status: "sent" };
     expect((await post(path, fields, "wrong-secret")).status).toBe(401);
     expect(await stored()).not.toHaveProperty("claimedBy");

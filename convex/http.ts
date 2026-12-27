@@ -73,6 +73,13 @@ signedRoute("/n8n/claim", async (ctx, { eventId, executionId }) => {
   return Response.json(details ? { claimed: true, ...details } : { claimed: false });
 });
 
+/** "Who should I remind today?" Each loan is handed out once a day. */
+signedRoute("/n8n/claim-overdue", async (ctx, { executionId }) => {
+  if (!isId(executionId)) return invalidBody();
+  const reminders = await ctx.runMutation(internal.notifications.claimOverdue, { executionId });
+  return Response.json({ reminders });
+});
+
 /** "Here is how it went." Only the run that claimed it may say so. */
 signedRoute("/n8n/report", async (ctx, { eventId, executionId, status, errorCode }) => {
   if (!isId(eventId) || !isId(executionId)) return invalidBody();

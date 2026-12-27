@@ -135,12 +135,13 @@ sequenceDiagram
 
 | File | Trigger | Job |
 |---|---|---|
-| `request-notification.json` | Webhook | Verify, claim, send, report |
-| `overdue-reminders.json` | Daily schedule | Claim today's overdue loans, send, report each |
+| `request-notification.json` | Webhook | Verify, claim, write the email |
+| `overdue-reminders.json` | Daily at 9:00, again at 13:00 | Claim today's overdue loans, write each reminder |
+| `send-and-report.json` | Called by the two above | Send one email, report how it went |
 | `error-handler.json` | Error Trigger | Record the failure in Convex |
 | `signed-convex-request.json` | Called by the others | Sign and send one request, with retries |
 
-Reminders use the key `overdue:{loanId}:{date}`, so a loan gets at most one reminder a day even if the workflow is run twice.
+Reminders use the key `overdue:{loanId}:{date}`, so a loan gets at most one reminder a day even if the workflow is run twice. That makes the 13:00 run a safe second chance if n8n was off at 9:00.
 
 **If n8n never runs**, its error workflow cannot help. A Convex cron checks that overdue loans were claimed that day and raises a warning on the admin page if not.
 

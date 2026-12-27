@@ -11,8 +11,10 @@ export const notificationKind = literals(
   "request_cancelled",
   "listing_removed",
   "loan_returned",
+  "overdue_reminder",
 );
-export type NotificationKind = Infer<typeof notificationKind>;
+/** Reminders are left out: n8n asks for those itself, once a day. */
+type LoanChange = Exclude<Infer<typeof notificationKind>, "overdue_reminder">;
 
 /** Where a notification is on its way from Convex, through n8n, to an inbox. */
 export const notificationStatus = literals(
@@ -41,7 +43,7 @@ export const ACCEPTED_WAIT_MS = 10 * MINUTE;
 export const REPORT_WAIT_MS = 15 * MINUTE;
 
 /** Who hears about it: always the person who did not make the change. */
-const RECIPIENT: Record<NotificationKind, "lenderId" | "borrowerId"> = {
+const RECIPIENT: Record<LoanChange, "lenderId" | "borrowerId"> = {
   request_created: "lenderId",
   request_approved: "borrowerId",
   request_declined: "borrowerId",
@@ -56,7 +58,7 @@ const RECIPIENT: Record<NotificationKind, "lenderId" | "borrowerId"> = {
  */
 export async function saveNotification(
   ctx: MutationCtx,
-  kind: NotificationKind,
+  kind: LoanChange,
   loan: Pick<Doc<"loans">, "_id" | "lenderId" | "borrowerId">,
 ) {
   // Each of these happens at most once per loan, so this key is unique.

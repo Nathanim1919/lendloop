@@ -1,6 +1,9 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { daysBetween } from "./lib/dates";
+import { neighborhoodToday } from "./lib/loans";
 import { postToN8n } from "./lib/n8n";
 import {
   ACCEPTED_WAIT_MS,
@@ -137,18 +140,96 @@ export const claim = internalMutation({
     // Reaching here with an old claim means the same run asked again because
     // our first answer got lost, so it may have the details once more.
 
-    const loan = await ctx.db.get("loans", notification.loanId);
-    const recipient = await ctx.db.get("users", notification.recipientId);
-    const tool = loan && (await ctx.db.get("tools", loan.toolId));
-    if (!loan || !recipient || !tool) throw new Error("Notification points at missing data");
+    const { loan, ...details } = await emailDetails(ctx, notification);
     return {
       type: notification.kind,
-      to: { firstName: recipient.name.split(/\s+/)[0], email: recipient.email },
-      toolName: tool.name,
+      ...details,
       startDate: loan.startDate,
       endDate: loan.endDate,
-      dashboardUrl: new URL("/dashboard", process.env.APP_URL ?? "http://localhost:3000").href,
     };
+  },
+});
+
+/** Everyone who may be named in an email passes through here. */
+async function emailDetails(
+  ctx: MutationCtx,
+  { loanId, recipientId }: Pick<Doc<"notifications">, "loanId" | "recipientId">,
+) {
+  const loan = await ctx.db.get("loans", loanId);
+  const recipient = await ctx.db.get("users", recipientId);
+  const tool = loan && (await ctx.db.get("tools", loan.toolId));
+  if (!loan || !recipient || !tool) throw new Error("Notification points at missing data");
+  return {
+    loan,
+    to: { firstName: recipient.name.split(/\s+/)[0], email: recipient.email },
+    toolName: tool.name,
+    dashboardUrl: new URL("/dashboard", env.APP_URL ?? "http://localhost:3000").href,
+  };
+}
+
+/** More than this many overdue at once is a problem for a person, not an email. */
+const MAX_REMINDERS = 100;
+
+/**
+ * n8n's daily job asks who to remind. Each loan gets one notification per day,
+ * already claimed by this run, so a second run that day gets nothing to send.
+ */
+export const claimOverdue = internalMutation({
+  args: { executionId: v.string() },
+  returns: v.array(
+    v.object({
+      eventId: v.id("notifications"),
+      to: v.object({ firstName: v.string(), email: v.string() }),
+      toolName: v.string(),
+      endDate: v.string(),
+      daysOverdue: v.number(),
+      dashboardUrl: v.string(),
+    }),
+  ),
+  handler: async (ctx, { executionId }) => {
+    const today = neighborhoodToday();
+    const overdue = await ctx.db
+      .query("loans")
+      .withIndex("by_status_and_endDate", (q) => q.eq("status", "approved").lt("endDate", today))
+      .take(MAX_REMINDERS);
+    if (overdue.length === MAX_REMINDERS) {
+      console.warn(`${MAX_REMINDERS} or more overdue loans: some may get no reminder`);
+    }
+
+    const reminders = [];
+    for (const { _id: loanId, borrowerId: recipientId, endDate } of overdue) {
+      const dedupeKey = `overdue:${loanId}:${today}`;
+      const existing = await ctx.db
+        .query("notifications")
+        .withIndex("by_dedupeKey", (q) => q.eq("dedupeKey", dedupeKey))
+        .unique();
+      // As in `claim`, the same run may ask again if our answer got lost.
+      if (existing && (existing.claimedBy !== executionId || existing.status !== "claimed")) {
+        continue;
+      }
+      const eventId =
+        existing?._id ??
+        (await ctx.db.insert("notifications", {
+          dedupeKey,
+          kind: "overdue_reminder",
+          loanId,
+          recipientId,
+          status: "claimed",
+          claimedBy: executionId,
+          attempts: 1,
+          nextAttemptAt: Date.now() + REPORT_WAIT_MS,
+        }));
+      const { to, toolName, dashboardUrl } = await emailDetails(ctx, { loanId, recipientId });
+      reminders.push({
+        eventId,
+        to,
+        toolName,
+        endDate,
+        daysOverdue: daysBetween(endDate, today),
+        dashboardUrl,
+      });
+    }
+    return reminders;
   },
 });
 

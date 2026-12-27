@@ -1,0 +1,214 @@
+{
+  "id": "lendloopOverdue",
+  "name": "LendLoop: daily overdue reminders",
+  "active": false,
+  "nodes": [
+    {
+      "id": "daily",
+      "name": "Every day at 9:00 and 13:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9,13 * * *"
+            }
+          ]
+        }
+      },
+      "notes": "13:00 is a second chance in case n8n was off at 9:00. Nobody is reminded twice in a day.",
+      "notesInFlow": false
+    },
+    {
+      "id": "claim",
+      "name": "Ask Convex: who is overdue?",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignedReq"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "path": "/n8n/claim-overdue",
+            "body": "={{ JSON.stringify({ executionId: String($execution.id) }) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "path",
+              "displayName": "path",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "compose",
+      "name": "Write the reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// One item per reminder. With nobody overdue this returns none, and the run ends.\nconst { reminders } = $input.first().json;\n\nconst day = (value) => new Date(`${value}T00:00:00Z`).toLocaleDateString('en-US', {\n  timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric',\n});\n\nreturn reminders.map(({ eventId, to, toolName, endDate, daysOverdue, dashboardUrl }) => {\n  const tool = toolName.replace(/\\s+/g, ' ');\n  const late = daysOverdue === 1 ? 'yesterday' : `${daysOverdue} days ago`;\n  return { json: {\n    eventId,\n    executionId: String($execution.id),\n    to: to.email,\n    subject: `Reminder: please return the ${tool}`,\n    text: `Hi ${to.firstName},\\n\\nThe ${tool} was due back ${late}, on ${day(endDate)}. Please return it as soon as you can.\\n\\nAlready gave it back? Ask the owner to mark it as returned.\\n\\n${dashboardUrl}\\n\\nLendLoop`,\n  } };\n});\n"
+      }
+    },
+    {
+      "id": "deliver",
+      "name": "Send each one and report back",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSend"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "eventId": "={{ $json.eventId }}",
+            "executionId": "={{ $json.executionId }}",
+            "to": "={{ $json.to }}",
+            "subject": "={{ $json.subject }}",
+            "text": "={{ $json.text }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "eventId",
+              "displayName": "eventId",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "executionId",
+              "displayName": "executionId",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "to",
+              "displayName": "to",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 9:00 and 13:00": {
+      "main": [
+        [
+          {
+            "node": "Ask Convex: who is overdue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Convex: who is overdue?": {
+      "main": [
+        [
+          {
+            "node": "Write the reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the reminders": {
+      "main": [
+        [
+          {
+            "node": "Send each one and report back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}
