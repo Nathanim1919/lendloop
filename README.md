@@ -53,7 +53,7 @@ cp .env.example .env.local
 
 ```bash
 docker compose up -d
-npx convex dev        # keep it running; choose to run locally without an account
+npx convex dev        # choose "Start without an account", and keep it running
 ```
 
 The first time, Convex says `CLERK_JWT_ISSUER_DOMAIN` is missing. The next step sets it.

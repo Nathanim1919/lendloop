@@ -3,19 +3,28 @@ import { BORROWER, LENDER, signIn } from "./users";
 
 const row = (page: Page, text: string) => page.getByRole("listitem").filter({ hasText: text });
 
+async function listTool(page: Page, name: string) {
+  await page.goto("/tools/new");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Category").selectOption("power_tools");
+  await page.getByRole("button", { name: "List this tool" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+}
+
+async function removeTool(page: Page, url: string) {
+  await page.goto(url);
+  await page.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("button", { name: "Remove this tool" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+}
+
 test("two neighbors complete a loan and see each other's changes live", async ({ browser }) => {
   const toolName = `Test sander ${Date.now()}`;
   const lender = await (await browser.newContext()).newPage();
   const borrower = await (await browser.newContext()).newPage();
   await Promise.all([signIn(lender, LENDER), signIn(borrower, BORROWER)]);
 
-  await test.step("the lender lists a tool", async () => {
-    await lender.goto("/tools/new");
-    await lender.getByLabel("Name").fill(toolName);
-    await lender.getByLabel("Category").selectOption("power_tools");
-    await lender.getByRole("button", { name: "List this tool" }).click();
-    await expect(lender.getByRole("heading", { name: toolName })).toBeVisible();
-  });
+  await test.step("the lender lists a tool", () => listTool(lender, toolName));
   const toolUrl = lender.url();
 
   // Both dashboards stay open from here on, and are never reloaded.
@@ -52,10 +61,7 @@ test("two neighbors complete a loan and see each other's changes live", async ({
   });
 
   await test.step("the lender removes the listing", async () => {
-    await lender.goto(toolUrl);
-    await lender.getByRole("button", { name: "Remove" }).click();
-    await lender.getByRole("button", { name: "Remove this tool" }).click();
-    await expect(lender).toHaveURL(/\/dashboard$/);
+    await removeTool(lender, toolUrl);
     await borrower.goto(toolUrl);
     await expect(borrower.getByText("This tool is no longer listed.")).toBeVisible();
   });
@@ -83,15 +89,20 @@ test("signed-in pages fit a phone, and the borrower cannot open admin", async ({
 });
 
 test("home page tools ask a visitor to sign in, and open for a neighbor", async ({ browser }) => {
+  const toolName = `Test level ${Date.now()}`;
+  const lender = await (await browser.newContext()).newPage();
+  await signIn(lender, LENDER);
+  await listTool(lender, toolName);
+
   const page = await (await browser.newContext()).newPage();
   await page.goto("/");
-  const firstTool = page.getByRole("main").getByRole("listitem").first();
-  await firstTool.getByRole("button", { name: "sign in to see it" }).click();
+  const tool = page.getByRole("main").getByRole("listitem").filter({ hasText: toolName });
+  await tool.getByRole("button", { name: "sign in to see it" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 
   await signIn(page, BORROWER);
-  const link = firstTool.getByRole("link");
-  await link.click();
+  await tool.getByRole("link").click();
   await expect(page).toHaveURL(/\/tools\/[a-z0-9]+$/);
   await expect(page.getByRole("button", { name: "Ask to borrow" })).toBeVisible();
+  await removeTool(lender, lender.url());
 });
