@@ -17,7 +17,7 @@ Built with **Next.js** (App Router), **Clerk**, **Convex**, **n8n** and **TypeSc
 |---|---|
 | ![Public home page listing tool names and categories](docs/screenshots/home.png) | ![Tool cards showing who lends each tool and which of the next 14 days are free](docs/screenshots/tools.png) |
 
-More detail: [architecture](docs/ARCHITECTURE.md) · [decisions and trade-offs](docs/DECISIONS.md)
+More detail: [architecture](docs/ARCHITECTURE.md) · [decisions and trade-offs](docs/DECISIONS.md) · [how the live demo is hosted](docs/DEPLOYMENT.md)
 
 ## How it fits together
 

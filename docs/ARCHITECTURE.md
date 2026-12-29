@@ -210,7 +210,7 @@ TypeScript strict, Tailwind, Next.js 16, n8n 2.x with a pinned image version.
 Setup steps are in the [README](../README.md). Convex's cloud cannot call n8n on `localhost`, so there are two ways to run it:
 
 - **Local (default):** a local Convex deployment, with n8n and Mailpit in Docker. No tunnel needed. Emails appear in Mailpit's web inbox, so the reviewer needs no email account.
-- **Hosted (not set up):** Vercel, Convex cloud, and a public n8n instance.
+- **Hosted demo:** Vercel and Convex cloud, with n8n and Mailpit on one computer behind a tunnel. See [how it is hosted](DEPLOYMENT.md).
 
 Reviewers need their own free Clerk keys locally. A seed command creates sample tools and one overdue loan, so reminders can be tested immediately.
 

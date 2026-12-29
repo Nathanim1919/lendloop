@@ -1,10 +1,11 @@
 // Sends valid and invalid signed messages to n8n and to Convex.
 // Usage: node scripts/check-connection.mjs [n8n|convex]   (default: both)
+// Set ENV_FILE and CONVEX_SITE_URL to check a hosted setup, as start-tunnel.sh shows.
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const env = Object.fromEntries(
-  readFileSync(new URL("../.env.integration.local", import.meta.url), "utf8")
+  readFileSync(new URL(`../${process.env.ENV_FILE ?? ".env.integration.local"}`, import.meta.url), "utf8")
     .split("\n")
     .filter((line) => line.includes("="))
     .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
@@ -18,7 +19,7 @@ const targets = {
     reply: "convexReplied",
   },
   convex: {
-    url: "http://127.0.0.1:3211/n8n/ping",
+    url: `${process.env.CONVEX_SITE_URL ?? "http://127.0.0.1:3211"}/n8n/ping`,
     secret: env.N8N_TO_CONVEX_SECRET,
     otherSecret: env.CONVEX_TO_N8N_SECRET,
     reply: "message",
